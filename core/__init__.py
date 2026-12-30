@@ -1,0 +1,1 @@
+# VLC Redesign Core Package

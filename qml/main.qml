@@ -1,0 +1,378 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import VLCPlayer 1.0
+import "."
+import "components"
+import "views"
+import "dialogs"
+
+ApplicationWindow {
+    id: win
+    width: 1366
+    height: 820
+    minimumWidth: 960
+    minimumHeight: 620
+    visible: true
+    title: i18n.strings["app_name"] || "VLC Media Player"
+    flags: Qt.Window | Qt.FramelessWindowHint
+    color: Theme.bgMain
+
+    // Live Arabic RTL / English LTR mirroring across the entire UI
+    LayoutMirroring.enabled: i18n.isRtl
+    LayoutMirroring.childrenInherit: true
+
+    property string activeTab: settingsMgr.values["startup_view"] || "player"
+    property bool isFullscreen: visibility === Window.FullScreen
+
+    // Sync singleton Theme tokens with SettingsManager
+    function syncTheme() {
+        Theme.isDark = settingsMgr.isDark
+        Theme.accent = settingsMgr.accentColor
+        Theme.glassBlur = settingsMgr.values["glass_blur"] !== false
+    }
+
+    Component.onCompleted: {
+        syncTheme()
+        if (settingsMgr.values["onboarding_completed"] === false) {
+            onboardingModal.open = true
+        }
+        if (settingsMgr.values["auto_scan_startup"] !== false) {
+            libraryMgr.scanFolders(settingsMgr.values["watched_folders"] || [])
+        }
+    }
+
+    Connections {
+        target: settingsMgr
+        function onThemeChanged() { win.syncTheme() }
+        function onAccentChanged() { win.syncTheme() }
+        function onSettingsChanged() { win.syncTheme() }
+    }
+
+    onVisibilityChanged: {
+        if (visibility === Window.Minimized && settingsMgr.values["pause_when_minimized"] === true) {
+            vlcEngine.pause()
+        }
+    }
+
+    function openFilesDialog() {
+        var files = dialogHelper.pickMediaFiles()
+        if (files && files.length > 0) {
+            if (files.length === 1) {
+                vlcEngine.openMedia(files[0])
+            } else {
+                vlcEngine.playList(files, 0)
+            }
+            win.activeTab = "player"
+        }
+    }
+
+    function toggleFullscreenMode() {
+        if (win.visibility === Window.FullScreen) {
+            win.showNormal()
+        } else {
+            win.showFullScreen()
+        }
+    }
+
+    function executeShortcutAction(action) {
+        switch (action) {
+        case "play_pause": vlcEngine.togglePlayPause(); break
+        case "stop": vlcEngine.stop(); break
+        case "fullscreen": win.toggleFullscreenMode(); break
+        case "mute": vlcEngine.toggleMute(); break
+        case "vol_up": vlcEngine.setVolume(vlcEngine.volume + 5); break
+        case "vol_down": vlcEngine.setVolume(vlcEngine.volume - 5); break
+        case "seek_back": vlcEngine.skipSeconds(-(settingsMgr.values["seek_step_seconds"] || 10)); break
+        case "seek_forward": vlcEngine.skipSeconds(settingsMgr.values["seek_step_seconds"] || 10); break
+        case "next_track": vlcEngine.nextTrack(); break
+        case "prev_track": vlcEngine.previousTrack(); break
+        case "speed_up": vlcEngine.adjustPlaybackRate(0.25); break
+        case "speed_down": vlcEngine.adjustPlaybackRate(-0.25); break
+        case "speed_reset": vlcEngine.setPlaybackRate(1.0); break
+        case "subtitles_cycle": vlcEngine.cycleSubtitleTrack(); break
+        case "audio_cycle": vlcEngine.cycleAudioTrack(); break
+        case "snapshot": vlcEngine.takeSnapshot(); break
+        case "record": vlcEngine.toggleRecording(); break
+        case "ab_loop": vlcEngine.toggleAbLoopStep(); break
+        case "add_bookmark":
+            if (vlcEngine.currentPath) {
+                libraryMgr.addBookmark(vlcEngine.currentPath, vlcEngine.positionMs, "")
+                vlcEngine.osdMessage("Bookmark added at " + vlcEngine.positionText)
+            }
+            break
+        case "open_file": win.openFilesDialog(); break
+        case "open_network": openNetworkModal.open = true; break
+        case "settings": settingsModal.open = !settingsModal.open; break
+        case "hide_ui": playerView.uiHidden = !playerView.uiHidden; break
+        case "mini_player":
+            miniPlayerWindow.visible = !miniPlayerWindow.visible
+            if (miniPlayerWindow.visible) win.showMinimized()
+            break
+        case "queue_toggle": queueDrawer.open = !queueDrawer.open; break
+        }
+    }
+
+    // Root container with global keyboard shortcuts & drag-and-drop
+    Item {
+        id: rootArea
+        anchors.fill: parent
+        focus: true
+
+        Keys.onPressed: (event) => {
+            // Do not intercept typing inside modals
+            if (settingsModal.open || openNetworkModal.open || newPlaylistModal.open || profilesModal.open || shortcutsModal.open || addSubtitlesModal.open || onboardingModal.open) {
+                if (event.key === Qt.Key_Escape) {
+                    settingsModal.open = false
+                    openNetworkModal.open = false
+                    newPlaylistModal.open = false
+                    profilesModal.open = false
+                    shortcutsModal.open = false
+                    addSubtitlesModal.open = false
+                    event.accepted = true
+                }
+                return
+            }
+            if (event.key === Qt.Key_Escape && win.isFullscreen) {
+                win.showNormal()
+                event.accepted = true
+                return
+            }
+
+            var parts = []
+            if (event.modifiers & Qt.ControlModifier) parts.push("Ctrl")
+            if (event.modifiers & Qt.ShiftModifier) parts.push("Shift")
+            if (event.modifiers & Qt.AltModifier) parts.push("Alt")
+
+            var k = ""
+            if (event.key === Qt.Key_Space) k = "Space"
+            else if (event.key === Qt.Key_Left) k = "Left"
+            else if (event.key === Qt.Key_Right) k = "Right"
+            else if (event.key === Qt.Key_Up) k = "Up"
+            else if (event.key === Qt.Key_Down) k = "Down"
+            else if (event.key === Qt.Key_Comma) k = ","
+            else if (event.key === Qt.Key_BracketLeft) k = "["
+            else if (event.key === Qt.Key_BracketRight) k = "]"
+            else if (event.key === Qt.Key_Equal) k = "="
+            else if (event.text && event.text.length === 1) k = event.text.toUpperCase()
+
+            if (k) {
+                parts.push(k)
+                var act = settingsMgr.actionForKey(parts.join("+"))
+                if (act) {
+                    win.executeShortcutAction(act)
+                    event.accepted = true
+                }
+            }
+        }
+
+        // Drag & Drop files (media + subtitles) directly onto VLC
+        DropArea {
+            anchors.fill: parent
+            z: 200
+            onDropped: (drop) => {
+                if (drop.hasUrls && drop.urls.length > 0) {
+                    var mediaPaths = []
+                    for (var i = 0; i < drop.urls.length; i++) {
+                        var u = drop.urls[i].toString()
+                        var lower = u.toLowerCase()
+                        if (lower.endsWith(".srt") || lower.endsWith(".vtt") || lower.endsWith(".ass") || lower.endsWith(".ssa")) {
+                            vlcEngine.addSubtitleFile(u)
+                        } else {
+                            mediaPaths.push(u)
+                        }
+                    }
+                    if (mediaPaths.length === 1) {
+                        vlcEngine.openMedia(mediaPaths[0])
+                        win.activeTab = "player"
+                    } else if (mediaPaths.length > 1) {
+                        vlcEngine.playList(mediaPaths, 0)
+                        win.activeTab = "player"
+                    }
+                }
+            }
+        }
+
+        // ==================== MAIN CONTENT AREA ====================
+        // 1) Player View (Fullscreen canvas behind TopBar when activeTab === "player")
+        PlayerView {
+            id: playerView
+            anchors.fill: parent
+            visible: win.activeTab === "player"
+            isFullscreen: win.isFullscreen
+            queueOpen: queueDrawer.open
+            eqOpen: equalizerPopup.open
+
+            onOpenFileClicked: win.openFilesDialog()
+            onOpenNetworkClicked: openNetworkModal.open = true
+            onOpenLibraryClicked: win.activeTab = "home"
+            onOpenSubtitlesClicked: { addSubtitlesModal.activeSubTab = 0; addSubtitlesModal.open = true }
+            onToggleEqualizerClicked: equalizerPopup.open = !equalizerPopup.open
+            onToggleQueueClicked: queueDrawer.open = !queueDrawer.open
+            onOpenCustomizeClicked: customizeOverlay.open = true
+            onOpenMiniPlayerClicked: {
+                miniPlayerWindow.visible = true
+                win.showMinimized()
+            }
+            onOpenShortcutsClicked: shortcutsModal.open = true
+            onOpenSettingsClicked: settingsModal.open = true
+            onToggleFullscreenClicked: win.toggleFullscreenMode()
+        }
+
+        // 2) Library View (below TopBar when activeTab !== "player")
+        LibraryView {
+            id: libraryView
+            anchors.top: topBar.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            visible: win.activeTab !== "player"
+            section: win.activeTab
+
+            onPlayMedia: (path) => {
+                vlcEngine.openMedia(path)
+                win.activeTab = "player"
+            }
+            onPlayMediaList: (paths, idx) => {
+                vlcEngine.playList(paths, idx)
+                win.activeTab = "player"
+            }
+            onOpenFileClicked: win.openFilesDialog()
+            onOpenNetworkClicked: openNetworkModal.open = true
+            onNewPlaylistClicked: newPlaylistModal.open = true
+            onOpenSubtitlesBatchClicked: { addSubtitlesModal.activeSubTab = 1; addSubtitlesModal.open = true }
+        }
+
+        // ==================== FLOATING TOP BAR ====================
+        TopBar {
+            id: topBar
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            mainWindow: win
+            activeTab: win.activeTab
+            visible: win.activeTab !== "player" || !playerView.uiHidden
+            opacity: (win.activeTab !== "player" || playerView.hudVisible) ? 1.0 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 180 } }
+            z: 40
+
+            onTabSelected: (tab) => {
+                win.activeTab = tab
+                rootArea.forceActiveFocus()
+            }
+            onOpenFileClicked: win.openFilesDialog()
+            onOpenNetworkClicked: openNetworkModal.open = true
+            onOpenProfilesClicked: profilesModal.open = true
+            onOpenMiniPlayerClicked: {
+                miniPlayerWindow.visible = true
+                win.showMinimized()
+            }
+            onOpenSettingsClicked: settingsModal.open = true
+        }
+
+        // ==================== OVERLAY DRAWERS & POPUPS ====================
+        QueueDrawer {
+            id: queueDrawer
+            anchors.top: topBar.bottom
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
+            anchors.topMargin: 12
+            anchors.bottomMargin: win.activeTab === "player" ? 124 : 16
+            anchors.rightMargin: 16
+            z: 55
+            onCloseRequested: queueDrawer.open = false
+            onSaveAsPlaylistClicked: {
+                newPlaylistModal.includeQueue = true
+                newPlaylistModal.open = true
+            }
+        }
+
+        EqualizerPopup {
+            id: equalizerPopup
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 124
+            z: 60
+            onCloseRequested: equalizerPopup.open = false
+        }
+
+        CustomizeToolbarOverlay {
+            id: customizeOverlay
+            onCloseRequested: customizeOverlay.open = false
+        }
+
+        // ==================== ALL FIGMA MODALS ====================
+        SettingsModal {
+            id: settingsModal
+            onCloseRequested: { settingsModal.open = false; rootArea.forceActiveFocus() }
+            onOpenOnboardingRequested: { onboardingModal.step = 0; onboardingModal.open = true }
+            onOpenShortcutsRequested: shortcutsModal.open = true
+            onOpenCustomizeRequested: customizeOverlay.open = true
+        }
+
+        OnboardingModal {
+            id: onboardingModal
+            onCompleted: { onboardingModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        ProfilesModal {
+            id: profilesModal
+            onCloseRequested: { profilesModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        NewPlaylistModal {
+            id: newPlaylistModal
+            onCloseRequested: { newPlaylistModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        OpenNetworkModal {
+            id: openNetworkModal
+            onCloseRequested: { openNetworkModal.open = false; rootArea.forceActiveFocus() }
+            onPlayStreamRequested: (url) => {
+                vlcEngine.openMedia(url)
+                win.activeTab = "player"
+            }
+        }
+
+        ShortcutsModal {
+            id: shortcutsModal
+            onCloseRequested: { shortcutsModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        AddSubtitlesModal {
+            id: addSubtitlesModal
+            onCloseRequested: { addSubtitlesModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        // Frameless window subtle outer border + corner resize handle
+        Rectangle {
+            anchors.fill: parent
+            color: "transparent"
+            border.width: win.isFullscreen ? 0 : 1
+            border.color: Theme.dividerBright
+            z: 199
+        }
+
+        // Bottom-right resize grip for frameless window
+        MouseArea {
+            visible: !win.isFullscreen && win.visibility !== Window.Maximized
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            width: 14; height: 14
+            cursorShape: Qt.SizeFDiagCursor
+            z: 201
+            onPressed: win.startSystemResize(Qt.RightEdge | Qt.BottomEdge)
+        }
+    }
+
+    // Floating Always-on-Top Mini Player Window
+    MiniPlayerWindow {
+        id: miniPlayerWindow
+        onRestoreMainRequested: {
+            miniPlayerWindow.visible = false
+            win.showNormal()
+            win.raise()
+            win.requestActivate()
+        }
+    }
+}

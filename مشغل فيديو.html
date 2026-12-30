@@ -1,0 +1,2032 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<title>مشغل فيديو</title>
+<style>
+/* ============ Tokens (Neon handoff: design tokens) ============ */
+:root{
+  --accent:#ff8a00; --accent-ink:#1a0e02;
+  --bg:#0c0c0c; --bg2:#121212; --bar:#1b1b1b; --side:#1b1b1b; --card:#1e1e1e; --card2:#2a2a2a;
+  --line:#2b2b2b; --ink:#f5f5f5; --muted:#b3b3b3; --faint:#7d7d7d;
+  --radius:12px; --radius-s:8px;
+  --shadow:0 18px 50px rgba(0,0,0,.55);
+  --font:"Inter","Noto Kufi Arabic","Segoe UI",system-ui,Tahoma,Arial,sans-serif;
+}
+body.light{
+  --bg:#e7e7e8; --bg2:#f4f4f4; --bar:#ffffff; --side:#dedede; --card:#ffffff; --card2:#e4e4e4;
+  --line:#d6d6d6; --ink:#17171a; --muted:#55555c; --faint:#8a8a90;
+  --shadow:0 18px 50px rgba(20,20,40,.18);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);overflow:hidden;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select{font-family:inherit;color:inherit}
+button{cursor:pointer}
+button{min-height:40px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+svg.ic.fill{fill:currentColor;stroke:none}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--card2);border-radius:8px;border:2px solid var(--bg)}
+
+/* ============ App shell ============ */
+.app{display:flex;height:100dvh}
+.sidebar{width:200px;flex:none;margin:8px;background:var(--side);
+  border-radius:var(--radius);display:flex;flex-direction:column;padding:12px 8px;gap:2px;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.brand .cone{width:34px;height:34px}
+.brand b{font-size:17px;letter-spacing:-.2px}
+.brand small{display:block;color:var(--faint);font-size:11px;font-weight:400}
+.nav-btn{display:flex;align-items:center;gap:11px;width:100%;padding:0 12px;height:42px;border:0;border-radius:8px;
+  background:none;color:var(--muted);font-size:13.5px;text-align:right}
+.nav-btn svg{width:18px;height:18px}
+.nav-sub{height:32px;min-height:32px;padding-inline-start:41px;font-size:12.5px;color:var(--faint)}
+.nav-sub.active{background:none;color:var(--ink)}
+.nav-btn:hover{background:var(--card2);color:var(--ink)}
+.nav-btn.active{background:var(--card2);color:var(--ink)}
+.nav-btn.active svg{color:var(--accent)}
+.nav-btn .count{margin-inline-start:auto;font-size:11px;background:var(--bg2);color:var(--faint);
+  border-radius:20px;padding:1px 8px}
+.side-foot{margin-top:auto;padding-top:8px;display:flex;flex-direction:column;gap:2px}
+main{flex:1;min-width:0;display:flex;flex-direction:column;margin:8px 8px 8px 0}
+body.light main{margin-inline-start:0}
+[dir=rtl] main{margin:8px 0 8px 8px}
+
+/* ============ Library ============ */
+.lib{flex:1;overflow-y:auto;background:var(--bg2);border-radius:var(--radius);padding:0 22px 22px}
+.lib-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:52px;position:relative}
+.lib-head h1{font-size:15px;margin:0 4px;font-weight:600}
+.lib-count{color:var(--faint);font-size:12px}
+.hbtn{width:34px;height:34px;min-height:34px;border:0;border-radius:8px;background:none;color:var(--muted);display:grid;place-items:center}
+.hbtn:hover{background:var(--card2);color:var(--ink)}
+.hbtn svg{width:18px;height:18px}
+.hbtn:disabled{opacity:.35;cursor:default}
+.lib-menu{position:absolute;top:48px;inset-inline-end:0;z-index:30;background:var(--bar);border:1px solid var(--line);
+  border-radius:12px;box-shadow:var(--shadow);padding:6px;min-width:240px;display:none}
+.lib-menu.show{display:block}
+.lib-menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0 12px;
+  height:44px;border-radius:8px;font-size:13.5px;text-align:right}
+.lib-menu button:hover{background:var(--card2)}
+.lib-menu button svg{width:17px;height:17px;color:var(--muted)}
+.lib-menu .sep{height:1px;background:var(--line);margin:5px 4px}
+.lib-head .sp{flex:1}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid transparent;
+  border-radius:7px;padding:0 10px;height:32px;width:190px}
+.search:focus-within{border-color:var(--accent)}
+.search input{background:none;border:0;outline:0;flex:1;font-size:12.5px;min-height:30px;min-width:0}
+.search svg{color:var(--faint);width:15px;height:15px}
+select.sel{background:var(--card);border:1px solid var(--line);border-radius:12px;height:42px;padding:0 10px;font-size:13.5px}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);
+  border-radius:12px;padding:0 16px;height:42px;font-size:14px}
+.btn:hover{background:var(--card2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.icon-only{padding:0;width:42px;justify-content:center}
+.btn.icon-only.on{color:var(--accent);border-color:var(--accent)}
+.dropzone{border:1.5px dashed var(--line);border-radius:14px;padding:64px 24px;text-align:center;margin-top:16px;
+  transition:border-color .15s,background .15s}
+.dropzone.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.dropzone .cone{width:72px;height:72px;margin:0 auto 14px;display:block}
+.dropzone h2{margin:0 0 8px;font-size:22px}
+.dropzone p{color:var(--muted);margin:0 auto 20px;max-width:520px;line-height:1.8;font-size:14.5px}
+.dropzone .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.fineprint{color:var(--faint);font-size:12px;line-height:1.9;margin-top:18px;text-align:center}
+.sec-title{font-size:15px;font-weight:600;margin:26px 0 12px;display:flex;align-items:center;gap:9px}
+.sec-title svg{color:var(--accent);width:19px;height:19px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:20px 16px}
+.card{background:none;border:0;border-radius:0;cursor:pointer;
+  text-align:right;padding:0;width:100%;display:block}
+.card:hover .name{color:var(--accent)}
+.thumb{aspect-ratio:16/9;background:#000;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:9px}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .ph{color:#3d3d3d}.thumb .ph svg{width:44px;height:44px}
+.thumb .dur{position:absolute;bottom:8px;inset-inline-end:8px;background:rgba(0,0,0,.75);color:#fff;
+  font-size:11.5px;padding:2px 7px;border-radius:6px;direction:ltr}
+.thumb .badge{position:absolute;top:8px;inset-inline-start:8px;background:var(--accent);color:var(--accent-ink);
+  font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px}
+.thumb .prog{position:absolute;bottom:0;inset-inline:0;height:4px;background:rgba(255,255,255,.25)}
+.thumb .prog i{display:block;height:100%;background:var(--accent)}
+.card .meta{padding:8px 2px 0}
+.card .name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .sub{color:var(--faint);font-size:11.5px;margin-top:3px;display:flex;gap:8px;flex-wrap:wrap}
+.listview{display:flex;flex-direction:column;gap:8px}
+.listview .card{display:flex;align-items:center;background:var(--card);border-radius:10px;padding:8px}
+.listview .thumb{width:150px;flex:none}
+.listview .meta{flex:1;min-width:0}
+.empty-note{color:var(--muted);background:var(--card);border-radius:12px;
+  padding:26px;text-align:center;line-height:1.9;font-size:14.5px}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.pcard{background:var(--card);border-radius:12px;padding:18px}
+.pcard h3{margin:0 0 4px;font-size:16px}
+.pcard p{color:var(--faint);font-size:12.5px;margin:0 0 14px}
+.pcard .row{display:flex;gap:8px}
+
+/* ============ Player ============ */
+.player-view{flex:1;display:none;flex-direction:column;min-height:0;position:relative}
+.player-view.show{display:flex}
+.stage-wrap{flex:1;min-height:0;display:flex;gap:8px}
+.stage{flex:1;min-width:0;position:relative;background:#000;border-radius:var(--radius);overflow:hidden;
+  display:grid;place-items:center}
+.stage video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.stage.fit-cover video{object-fit:cover}
+.stage.fit-fill video{object-fit:fill}
+.topbar{position:absolute;top:0;inset-inline:0;height:48px;display:flex;align-items:center;gap:6px;
+  padding:0 12px;background:rgba(18,18,18,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  color:#fff;z-index:5;transition:opacity .25s}
+.topbar .tbrand{display:flex;align-items:center;gap:9px;min-width:0}
+.topbar .tbrand .cone{width:24px;height:24px;flex:none}
+.topbar .tbrand b{font-size:13px;font-weight:600;white-space:nowrap;direction:ltr}
+.topbar .tbrand small{display:block;color:#b9b9b9;font-size:10.5px;max-width:220px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .pill{position:absolute;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.16);color:#fff;font-size:12px;font-weight:600;
+  padding:5px 16px;border-radius:20px;white-space:nowrap}
+.tbtn{width:36px;height:36px;min-height:36px;border:0;border-radius:10px;background:transparent;color:#fff;display:grid;place-items:center}
+.tbtn:hover{background:rgba(255,255,255,.14)}
+.center-flash{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:4}
+.center-flash .disc{width:78px;height:78px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;
+  display:grid;place-items:center;opacity:0;transform:scale(.85)}
+.center-flash .disc svg{width:34px;height:34px}
+.center-flash.go .disc{animation:flash .55s ease-out}
+@keyframes flash{0%{opacity:1;transform:scale(.85)}100%{opacity:0;transform:scale(1.15)}}
+.spinner{position:absolute;inset:0;display:none;place-items:center;z-index:4;pointer-events:none}
+.spinner.on{display:grid}
+.spinner i{width:52px;height:52px;border-radius:50%;border:4px solid rgba(255,255,255,.25);
+  border-top-color:var(--accent);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.subtitle{position:absolute;inset-inline:0;text-align:center;z-index:3;pointer-events:none;padding:0 6%}
+.subtitle span{display:inline-block;line-height:1.45;font-weight:600;white-space:pre-line;border-radius:6px;padding:2px 10px}
+.ctx{position:absolute;z-index:9;background:var(--bar);border:1px solid var(--line);border-radius:12px;
+  box-shadow:var(--shadow);padding:6px;min-width:240px;display:none}
+.ctx.show{display:block}
+.ctx button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:0 14px;
+  height:48px;border-radius:8px;font-size:13.5px;text-align:right}
+.ctx button:hover{background:var(--card2)}
+.ctx button svg{width:17px;height:17px;color:var(--muted)}
+.ctx .sep{height:1px;background:var(--line);margin:5px 4px}
+
+/* control bar — LTR like the redesign (play on the left) */
+.controls{position:absolute;bottom:14px;inset-inline:14px;z-index:20;
+  background:rgba(24,24,24,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.09);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.45);
+  padding:8px 14px;direction:ltr;transition:opacity .25s;display:flex;align-items:center;gap:2px;flex-wrap:wrap;color:#f5f5f5}
+body.light .controls{background:rgba(24,24,24,.78)}
+.bar-row{display:contents}
+.bar-row .sp{display:none}
+#btn-prev,#btn-play,#btn-next,#btn-speed,#btn-shuffle,#btn-loop,#btn-bookmark,#btn-shot{order:1}
+.controls .vol{order:4;margin-inline-start:6px}
+.controls .cbtn{color:#f5f5f5}.controls .cbtn:hover{background:#2a2a2a}.controls .time{color:#b3b3b3}
+.seek-row{order:2}
+#btn-cc,#btn-audio,#btn-queue,#btn-panel,#btn-pip,#btn-settings,#btn-full{order:3}
+.seek-row{display:flex;align-items:center;gap:10px;flex:1;min-width:180px;padding:0 8px}
+.time{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
+.seek{flex:1;position:relative;height:26px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.seek .track{position:relative;height:4px;flex:1;border-radius:6px;background:#3a3a3a;overflow:visible}
+.seek .buffered{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--ink) 28%,transparent);border-radius:6px;width:0}
+.seek .played{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:6px;width:0}
+.seek .handle{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;background:var(--accent);
+  transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.5);left:0}
+.seek .mark{position:absolute;top:50%;width:5px;height:5px;border-radius:50%;background:#fff;
+  transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.seek-preview{position:absolute;bottom:34px;transform:translateX(-50%);background:#000;border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;display:none;z-index:8;pointer-events:none;box-shadow:var(--shadow)}
+.seek-preview video{width:170px;height:96px;object-fit:cover;display:block}
+.seek-preview .pt{background:rgba(0,0,0,.85);color:#fff;font-size:12px;text-align:center;padding:3px}
+
+.cbtn{width:36px;height:36px;min-height:36px;border:0;border-radius:8px;background:none;color:var(--ink);display:grid;place-items:center;position:relative}
+.cbtn:hover{background:var(--card2)}
+.cbtn.on{color:var(--accent)}
+.cbtn .tag{position:absolute;bottom:3px;inset-inline-end:4px;font-size:9px;font-weight:800;color:var(--accent)}
+.play-btn{width:44px;height:44px;min-height:44px;border-radius:50%;background:var(--accent);color:var(--accent-ink);
+  border:0;display:grid;place-items:center;margin:0 6px;flex:none;box-shadow:0 4px 16px rgba(255,138,0,.35)}
+.play-btn:hover{filter:brightness(1.08)}
+.play-btn svg{width:19px;height:19px}
+.bar-row .sp{flex:1}
+.speed-btn{width:auto;padding:0 12px;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums}
+/* cone volume */
+.vol{display:flex;align-items:center;gap:2px}
+.cone-vol{position:relative;width:88px;height:20px;cursor:pointer;touch-action:none}
+.cone-vol .shape,.cone-vol .fill{position:absolute;top:3px;bottom:3px;left:0;border-radius:3px;
+  -webkit-mask-image:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 7px);
+  mask-image:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 7px)}
+.cone-vol .shape{right:0;background:rgba(255,255,255,.18)}
+.cone-vol .fill{width:90%;background:linear-gradient(90deg,#37d67a,#a8e063 45%,#f7e733 75%,#ffb300)}
+body.vol-accent .cone-vol .fill{background:var(--accent)}
+
+/* side panel */
+.panel{width:320px;flex:none;background:var(--bar);border-radius:var(--radius);
+  display:none;flex-direction:column;overflow:hidden}
+.panel.show{display:flex}
+.panel-head{display:flex;align-items:center;gap:6px;padding:12px 12px 0}
+.panel-head h2{font-size:16px;margin:0;flex:1}
+.tabs{display:flex;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tab{border:0;background:none;color:var(--muted);padding:0 12px;height:34px;min-height:34px;border-radius:8px;font-size:13px}
+.tab.active{background:var(--card2);color:var(--ink)}
+.panel-body{overflow-y:auto;padding:14px}
+.panel-body h3{font-size:13px;color:var(--faint);margin:18px 0 9px;font-weight:700}
+.panel-body h3:first-child{margin-top:0}
+.qitem{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px;border-radius:11px;text-align:right}
+.qitem:hover{background:var(--card2)}
+.qitem.now{background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.qitem img,.qitem .qph{width:74px;height:42px;border-radius:7px;object-fit:cover;background:#000;flex:none;
+  display:grid;place-items:center;color:#444}
+.qitem .qn{flex:1;min-width:0}
+.qitem .qn b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qitem .qn small{color:var(--faint);font-size:11.5px}
+.qitem .qx{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;color:var(--faint)}
+.qitem .qx:hover{color:var(--ink);background:var(--card)}
+.rowline{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:14px}
+.rowline label{flex:1}
+.rowline .val{color:var(--muted);font-size:13px;min-width:52px;text-align:end;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:26px;background:none;min-width:80px}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:5px;background:var(--card2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;
+  background:var(--accent);margin-top:-5.5px;cursor:pointer}
+input[type=range]::-moz-range-track{height:6px;border-radius:5px;background:var(--card2)}
+input[type=range]::-moz-range-thumb{width:17px;height:17px;border:0;border-radius:50%;background:var(--accent)}
+.switch{position:relative;width:48px;height:28px;flex:none}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;min-height:28px}
+.switch i{position:absolute;inset:0;background:var(--card2);border-radius:20px;transition:.15s;pointer-events:none}
+.switch i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;
+  border-radius:50%;background:#fff;transition:.15s}
+.switch input:checked + i{background:var(--accent)}
+.switch input:checked + i::after{transform:translateX(-20px)}
+[dir=rtl] .switch input:checked + i::after{transform:translateX(-20px)}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:0 14px;height:38px;font-size:13px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.note{color:var(--faint);font-size:12.5px;line-height:1.85}
+.mini-btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 13px;height:38px;font-size:13px}
+.mini-btn:hover{background:var(--card2)}
+.mini-btn.danger{color:#ff6b5e}
+.eq-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
+.eq-grid label{font-size:11px;color:var(--faint);display:block}
+.eq-grid input[type=range]{writing-mode:vertical-lr;direction:rtl;width:26px;height:96px;flex:none;margin:0 auto}
+.bm{display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;padding:9px 8px;border-radius:10px;text-align:right;font-size:13.5px}
+.bm:hover{background:var(--card2)}
+.bm .bt{color:var(--accent);font-variant-numeric:tabular-nums;direction:ltr;font-weight:700}
+.bm .bx{margin-inline-start:auto;color:var(--faint);width:34px;height:34px;display:grid;place-items:center;border-radius:8px}
+
+/* mini player */
+.mini{position:fixed;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  inset-inline-end:18px;width:391px;max-width:calc(100vw - 24px);background:var(--bar);border:1px solid var(--line);
+  border-radius:14px;box-shadow:var(--shadow);z-index:40;display:none;overflow:hidden}
+.mini.show{display:block}
+.mini .mstage{aspect-ratio:16/9;background:#000;position:relative}
+.mini video{width:100%;height:100%;object-fit:contain;display:block}
+.mini .mbar{display:flex;align-items:center;gap:4px;padding:8px 10px;direction:ltr}
+.mini .mtitle{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:right}
+
+/* modals */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:60;display:none;place-items:center;padding:16px}
+.overlay.show{display:grid}
+.modal{background:var(--bar);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
+  width:100%;max-width:560px;max-height:88dvh;display:flex;flex-direction:column;overflow:hidden}
+.modal.wide{max-width:1048px;height:min(865px,92dvh)}
+.modal-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.modal-head h2{margin:0;font-size:16px;font-weight:600;flex:1}
+.modal-body{overflow-y:auto;padding:18px 20px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13.5px;color:var(--muted);margin-bottom:7px}
+.field input[type=text],.field input[type=url]{width:100%;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;height:46px;padding:0 14px;font-size:14.5px;outline:0}
+.field input:focus{border-color:var(--accent)}
+.modal-foot{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--line);justify-content:flex-start}
+/* settings */
+.set-wrap{display:flex;min-height:0;flex:1;height:100%}
+.set-nav{width:198px;flex:none;border-inline-end:1px solid var(--line);padding:12px 10px;overflow-y:auto}
+.set-nav .search{width:100%;margin-bottom:12px}
+.set-col{flex:1;min-width:0;display:flex;flex-direction:column}
+.set-top{height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 20px;border-bottom:1px solid var(--line)}
+.set-top span{flex:1;font-size:13.5px;color:var(--muted)}
+.set-nav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;height:34px;min-height:34px;
+  padding:0 10px;border-radius:7px;color:var(--muted);font-size:13px;text-align:right}
+.set-nav button:hover{background:var(--card2);color:var(--ink)}
+.set-nav button.active{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:600}
+.set-nav button.active svg{color:var(--accent)}
+.set-nav svg{width:18px;height:18px}
+.set-main{flex:1;overflow-y:auto;padding:18px 24px;min-width:0}
+.set-main h3{margin:0 0 6px;font-size:15px;font-weight:600}
+.set-row{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.set-group{font-size:10.5px;color:var(--faint);padding:14px 12px 5px;font-weight:600}
+.set-main .switch{width:52px;height:24px}
+.set-main .switch i{border-radius:6px;background:var(--card2)}
+.set-main .switch i::after{content:"OFF";width:26px;height:18px;top:3px;border-radius:4px;background:#3a3a3a;color:#bbb;font-size:8.5px;font-weight:700;display:grid;place-items:center}
+.set-main .switch input:checked + i{background:color-mix(in srgb,var(--accent) 55%,#000)}
+.set-main .switch input:checked + i::after{content:"ON";background:var(--accent);color:var(--accent-ink);transform:translateX(-23px)}
+.set-row .lab{flex:1;min-width:0}
+.set-row .lab b{font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:7px}
+.set-row .lab p{margin:3px 0 0;color:var(--faint);font-size:12.5px;line-height:1.7}
+.info{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--faint);
+  font-size:11px;display:grid;place-items:center;min-height:22px;flex:none}
+.swatches{display:flex;gap:9px;flex-wrap:wrap}
+.swatch{width:34px;height:34px;border-radius:8px;border:2px solid transparent;padding:0;min-height:34px}
+.set-main .swatch{width:23px;height:23px;min-height:23px;border-radius:5px}
+.swatch.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--bar),0 0 0 3.5px var(--ink)}
+input[type=color]{width:42px;height:42px;border:1px solid var(--line);border-radius:50%;background:none;padding:2px;cursor:pointer}
+.adv-bar{width:100%;margin-top:18px;border:1px solid var(--line);background:var(--card);
+  border-radius:10px;height:44px;font-size:13.5px;display:flex;align-items:center;justify-content:center;gap:8px}
+.adv-bar:hover{background:var(--card2)}
+.log-field{display:flex;gap:8px;align-items:center}
+.log-field input{background:var(--card);border:1px solid var(--line);border-radius:8px;height:38px;
+  padding:0 12px;font-size:12.5px;direction:ltr;text-align:left;min-width:0;flex:1}
+.keys-table{width:100%;border-collapse:collapse;font-size:14px}
+.keys-table td{padding:9px 4px;border-bottom:1px solid var(--line)}
+.keys-table td:first-child{color:var(--muted)}
+kbd{background:var(--card2);border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;
+  padding:2px 9px;font-family:inherit;font-size:12.5px;direction:ltr;display:inline-block}
+.custom-item{display:flex;align-items:center;gap:11px;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:8px 13px;margin-bottom:8px;cursor:grab;font-size:14px}
+.custom-item.dragging{opacity:.45}
+.custom-item svg{color:var(--muted)}
+.custom-item .grip{color:var(--faint);cursor:grab}
+.onboard{text-align:center;padding:8px 4px}
+.onboard .cone{width:78px;height:78px;margin:0 auto 10px}
+.onboard h2{margin:0 0 6px;font-size:22px}
+.onboard p{color:var(--muted);line-height:1.85;margin:0 auto 18px;max-width:440px;font-size:14.5px}
+.onboard .grp{text-align:right;margin:18px 0 8px;font-weight:700;font-size:14px}
+.seg{display:flex;background:var(--card);border-radius:7px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;border-radius:5px;height:30px;min-height:30px;color:var(--muted);font-size:12.5px;padding:0 14px}
+.seg button.on{background:color-mix(in srgb,var(--accent) 48%,#3a2408);color:#fff;font-weight:600}
+.toast-wrap{position:fixed;bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  inset-inline-start:20px;z-index:90;display:flex;flex-direction:column;gap:8px}
+.toast{background:#232323;color:#f5f5f5;border:1px solid #333;
+  border-radius:10px;padding:12px 16px;font-size:14px;box-shadow:var(--shadow);max-width:min(420px,88vw);line-height:1.7}
+.drag-veil{position:fixed;inset:0;background:color-mix(in srgb,var(--accent) 14%,rgba(0,0,0,.55));z-index:80;
+  display:none;place-items:center;color:#fff;font-size:24px;font-weight:800;pointer-events:none}
+.drag-veil.show{display:grid}
+.hidden{display:none!important}
+body.immersive .sidebar,body.immersive .lib{display:none}
+body.player-open .sidebar{display:none}
+body.player-open main{margin:8px}
+.nav-btn{white-space:nowrap}
+body.immersive main{margin:0}
+body.immersive .player-view{height:100dvh}
+body.immersive .stage{border-radius:0;border:0}
+body.immersive .controls{position:fixed;bottom:14px;inset-inline:14px;z-index:20;margin:0;
+  background:color-mix(in srgb,var(--bar) 92%,transparent);backdrop-filter:blur(10px)}
+body.immersive .topbar{position:fixed;z-index:20}
+body.hide-ui .controls,body.hide-ui .topbar{opacity:0;pointer-events:none}
+body.hide-ui .stage{cursor:none}
+@media (max-width:900px){
+  .app{flex-direction:column}
+  .sidebar{width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:6px 8px;margin:6px 6px 0;gap:2px;overflow:visible}
+  .brand{padding:0 2px;flex:none}.brand>div{display:none}.brand .cone{width:28px;height:28px}
+  #mainNav{display:flex;gap:2px;flex:1;justify-content:space-evenly;flex-wrap:wrap}
+  .nav-btn{width:38px;height:38px;min-height:38px;padding:0;justify-content:center;white-space:nowrap}
+  .nav-btn span.lbl{display:none}
+  .nav-btn .count{display:none}
+  .side-foot{margin:0;border:0;padding:0;flex-direction:row;flex:none}
+  .nav-sub{display:none}
+  main{margin:6px!important}
+  .lib{padding:16px}
+  .panel{position:fixed;inset-inline:8px;top:8px;bottom:8px;width:auto;z-index:50;box-shadow:var(--shadow)}
+  .set-nav{width:56px;padding:10px 6px}.set-nav button span{display:none}.set-nav button{justify-content:center;padding:0}
+  .set-nav .search,.set-group{display:none}
+  .set-main{padding:16px}
+  .set-row{flex-direction:column;align-items:stretch;gap:9px}
+  .set-row .seg{min-width:0!important;width:100%}
+  .custom-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+  .cone-vol{width:60px}
+  .controls{inset-inline:8px;bottom:8px;padding:6px 8px}
+  .topbar .tbrand small{display:none}
+  .seek-row{order:0;flex:1 1 100%;padding:0 2px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
+  .listview .thumb{width:110px}
+  .mini{width:320px}
+  .search{width:auto;flex:1 1 100%;order:5}
+  .lib{overflow-x:hidden;padding:14px}
+  .lib-head{gap:8px}
+  .lib-head h1{font-size:15px}
+  .lib-head .sp{display:none}
+  select.sel{flex:1 1 42%;min-width:0}
+  .lib-head .btn{padding:0 12px}
+  .dropzone{padding:34px 16px}
+}
+.custom-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:10px}
+.custom-tile{display:flex;flex-direction:column;align-items:center;gap:9px;padding:16px 6px 12px;
+  border:1.5px dashed var(--line);border-radius:10px;background:none;color:var(--muted);
+  font-size:12px;text-align:center;cursor:grab;min-height:86px}
+.custom-tile svg{width:22px;height:22px}
+.custom-tile.on{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 65%,var(--line))}
+.custom-tile.off{opacity:.45}
+.custom-tile.dragging{opacity:.4}
+.theme-tiles{display:flex;gap:20px;justify-content:center;margin:6px 0 4px}
+.theme-tile{border:0;background:none;padding:0;color:var(--muted);font-size:12.5px;display:flex;flex-direction:column;gap:9px;align-items:center}
+.theme-swatch{width:86px;height:86px;border-radius:12px;border:2px solid var(--line);display:block}
+.theme-tile.on{color:var(--ink)}
+.theme-tile.on .theme-swatch{border-color:var(--accent)}
+.ts-light{background:#f2f2f2}.ts-dark{background:#171717}
+.ts-system{background:linear-gradient(135deg,#f2f2f2 50%,#171717 50%)}
+.onboard .swatches{justify-content:center}
+.onboard .swatch{width:27px;height:27px;min-height:27px;border-radius:7px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M19.4 4.6l-1.8 1.8M6.4 17.6l-1.8 1.8"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5v14l9-7z"/><path d="M17 5h2.5v14H17z"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5v14l-9-7z"/><path d="M4.5 5H7v14H4.5z"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></symbol>
+<symbol id="i-cc" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10.5 10.2a2.6 2.6 0 1 0 0 3.6M17.5 10.2a2.6 2.6 0 1 0 0 3.6"/></symbol>
+<symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 10v4M8.5 7v10M13 4v16M17.5 8v8M21 10.5v3"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-pip" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3.5h12V21l-6-4.5L6 21z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3a1.5 1.5 0 0 1 1.5 1.5V19A1.5 1.5 0 0 1 20 20.5H4A1.5 1.5 0 0 1 2.5 19V9.5A1.5 1.5 0 0 1 4 8z"/><circle cx="12" cy="14" r="3.6"/></symbol>
+<symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2.5 21 6.5l-4 4"/><path d="M3 12.5v-1a5 5 0 0 1 5-5h13M7 21.5 3 17.5l4-4"/><path d="M21 11.5v1a5 5 0 0 1-5 5H3"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h4.5c5 0 6 12 11 12H21M3 18h4.5c2 0 3.4-1.9 4.7-4.2M14.8 10.2C16 8 17.4 6 18.5 6H21"/><path d="m17.5 2.8 3.7 3.2-3.7 3.2M17.5 14.8l3.7 3.2-3.7 3.2"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13.5h9l1-13.5"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.1" fill="currentColor"/><circle cx="15" cy="6" r="1.1" fill="currentColor"/><circle cx="9" cy="12" r="1.1" fill="currentColor"/><circle cx="15" cy="12" r="1.1" fill="currentColor"/><circle cx="9" cy="18" r="1.1" fill="currentColor"/><circle cx="15" cy="18" r="1.1" fill="currentColor"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 7h9M18 7h1M5 17h3M12 17h7"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></symbol>
+<symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v13M4 14l3 3 3-3M17 20V7M14 10l3-3 3 3"/></symbol>
+<symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></symbol>
+<symbol id="i-fwd" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10.5 12 15.5l5-5"/><path d="M4 19.5h16"/></symbol>
+<symbol id="i-mini" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="13" rx="2.5"/><path d="M16 10h2.5A2.5 2.5 0 0 1 21 12.5V19"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="sidebar" aria-label="التنقل">
+    <nav id="mainNav"></nav>
+    <div class="side-foot">
+      <button class="nav-btn" id="navAdd"><svg class="ic"><use href="#i-plus"/></svg><span class="lbl">إضافة عنصر</span></button>
+      <button class="nav-btn" id="navDownload"><svg class="ic"><use href="#i-download"/></svg><span class="lbl">حمّل المشغل كملف</span></button>
+      <button class="nav-btn" id="navSettings"><svg class="ic"><use href="#i-gear"/></svg><span class="lbl">الإعدادات</span></button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ===== Library ===== -->
+    <section class="lib" id="libView" aria-label="المكتبة">
+      <div class="lib-head">
+        <button class="hbtn" id="histBack" aria-label="رجوع" title="رجوع"><svg class="ic"><use href="#i-back"/></svg></button>
+        <button class="hbtn" id="histFwd" aria-label="لقدام" title="لقدام"><svg class="ic"><use href="#i-fwd"/></svg></button>
+        <h1 id="libTitle">الرئيسية</h1>
+        <span class="lib-count" id="libCount"></span>
+        <div class="sp"></div>
+        <button class="hbtn" id="sortBtn" aria-label="ترتيب" title="ترتيب"><svg class="ic"><use href="#i-sort"/></svg></button>
+        <button class="hbtn" id="viewToggle" aria-label="تبديل العرض شبكة أو قائمة" title="شبكة / قائمة"><svg class="ic"><use href="#i-grid"/></svg></button>
+        <div class="search"><svg class="ic"><use href="#i-search"/></svg>
+          <input id="searchInput" type="search" placeholder="بحث" aria-label="بحث"></div>
+        <button class="hbtn" id="addBtn" aria-label="افتح ملفات" title="افتح ملفات"><svg class="ic"><use href="#i-plus"/></svg></button>
+        <button class="hbtn" id="overflowBtn" aria-label="خيارات أكتر" title="خيارات أكتر"><svg class="ic"><use href="#i-dots"/></svg></button>
+        <div class="lib-menu" id="libMenu" role="menu"></div>
+        <select class="sel hidden" id="sortSel" aria-label="ترتيب">
+          <option value="added">الأحدث إضافة</option><option value="name">الاسم</option>
+          <option value="size">الحجم</option><option value="duration">المدة</option>
+        </select>
+        <select class="sel hidden" id="watchSel" aria-label="حالة المشاهدة">
+          <option value="all">الكل</option><option value="unwatched">لسه ما شفتوش</option><option value="watched">شفته</option>
+        </select>
+      </div>
+      <div id="libBody"></div>
+      <p class="fineprint">الملفات بتفضل على جهازك، المشغل بيقراها محليًا ومبيترفعش حاجة لأي مكان.<br>
+      المتصفح بيشغّل MP4 وWebM وMP3 أحسن حاجة. ملفات MKV وبعض الصيغ ممكن ما تشتغلش حسب الكودك اللي جواها، دي حدود المتصفح مش المشغل.</p>
+    </section>
+
+    <!-- ===== Player ===== -->
+    <section class="player-view" id="playerView" aria-label="المشغل">
+      <div class="stage-wrap">
+        <div class="stage" id="stage">
+          <video id="video" playsinline preload="metadata"></video>
+          <div class="subtitle" id="subtitleBox" style="bottom:9%"></div>
+          <div class="spinner" id="spinner"><i></i></div>
+          <div class="center-flash" id="centerFlash"><div class="disc" id="flashDisc"></div></div>
+          <div class="topbar" id="topbar">
+            <button class="tbtn" id="backBtn" aria-label="رجوع للمكتبة" title="المكتبة"><svg class="ic"><use href="#i-back"/></svg></button>
+            <div class="tbrand">
+              <svg class="cone" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 46 48H18z" fill="#ff7a1a"/><path d="M25.5 26h13l3 9h-19z" fill="#fff"/><path d="M21.5 40h21l2.2 6.5H19.3z" fill="#fff" opacity=".92"/><rect x="10" y="48" width="44" height="7" rx="2.5" fill="#e85d04"/></svg>
+              <div><b>VLC Media Player</b><small id="nowTitle">—</small></div>
+            </div>
+            <div class="pill" id="nowPill">فيديوهات</div>
+            <button class="tbtn" id="miniBtn" style="margin-inline-start:auto" aria-label="مشغل مصغر" title="مشغل مصغر"><svg class="ic"><use href="#i-mini"/></svg></button>
+            <button class="tbtn" id="pipBtnTop" aria-label="صورة داخل صورة" title="صورة داخل صورة"><svg class="ic"><use href="#i-pip"/></svg></button>
+          </div>
+          <div class="ctx" id="ctxMenu" role="menu"></div>
+        </div>
+
+        <aside class="panel" id="sidePanel" aria-label="لوحة جانبية">
+          <div class="panel-head"><h2 id="panelTitle">قائمة الانتظار</h2>
+            <button class="tbtn" id="panelClose" style="color:var(--ink)" aria-label="قفل اللوحة"><svg class="ic"><use href="#i-x"/></svg></button></div>
+          <div class="tabs" id="panelTabs"></div>
+          <div class="panel-body" id="panelBody"></div>
+        </aside>
+      </div>
+
+      <div class="controls" id="controls">
+        <div class="seek-row">
+          <span class="time" id="timeNow">00:00:00</span>
+          <div class="seek" id="seek" role="slider" aria-label="شريط التقدم" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <div class="track" id="seekTrack"><div class="buffered" id="seekBuf"></div><div class="played" id="seekPlayed"></div><div id="seekMarks"></div></div>
+            <div class="handle" id="seekHandle"></div>
+            <div class="seek-preview" id="seekPreview"><video id="previewVideo" muted playsinline preload="auto"></video><div class="pt" id="previewTime">00:00:00</div></div>
+          </div>
+          <span class="time" id="timeTotal">00:00:00</span>
+        </div>
+        <div class="bar-row" id="barRow"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- mini player (video element moves here) -->
+<div class="mini" id="miniPlayer">
+  <div class="mstage" id="miniStage"></div>
+  <div class="mbar">
+    <button class="cbtn" id="miniPrev" aria-label="السابق"><svg class="ic fill"><use href="#i-prev"/></svg></button>
+    <button class="play-btn" id="miniPlay" aria-label="تشغيل أو إيقاف"></button>
+    <button class="cbtn" id="miniNext" aria-label="التالي"><svg class="ic fill"><use href="#i-next"/></svg></button>
+    <div class="mtitle" id="miniTitle">—</div>
+    <button class="cbtn" id="miniExpand" aria-label="تكبير"><svg class="ic"><use href="#i-full"/></svg></button>
+    <button class="cbtn" id="miniClose" aria-label="قفل المصغر"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+</div>
+
+<div class="overlay" id="modalOverlay"><div class="modal" id="modalBox" role="dialog" aria-modal="true"></div></div>
+<div class="toast-wrap" id="toasts"></div>
+<div class="drag-veil" id="dragVeil">سيب الملفات هنا وهتتفتح على طول</div>
+
+<input type="file" id="fileInput" class="hidden" multiple accept="video/*,audio/*,.mkv,.avi,.mov,.m4v,.ts,.flac,.ogg,.opus,.srt,.vtt">
+<input type="file" id="folderInput" class="hidden" webkitdirectory>
+<input type="file" id="subInput" class="hidden" accept=".srt,.vtt">
+<script>
+"use strict";
+/* =====================================================================
+   مشغل فيديو — واجهة مستوحاة من إعادة تصميم VLC (Juxtopposed)
+   بنية الكود مقسمة لوحدات واضحة عشان Neon يكملها كبرنامج سطح مكتب:
+   Store / Library / Player / Subtitles / Panel / Settings / Customize
+   ===================================================================== */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const icon=(n,cls="")=>`<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
+function fmt(t){if(!isFinite(t)||t<0)t=0;t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;
+  return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");}
+function fmtSize(b){if(!b)return"";const u=["بايت","KB","MB","GB"];let i=0;while(b>=1024&&i<3){b/=1024;i++}return b.toFixed(b<10&&i?1:0)+" "+u[i];}
+function toast(msg){const d=document.createElement("div");d.className="toast";d.textContent=msg;
+  $("#toasts").appendChild(d);setTimeout(()=>d.remove(),4200);}
+
+/* ---------------- Store (localStorage: settings/positions only, never files) ---------------- */
+const store={
+  get(k,d){try{const v=localStorage.getItem("vp_"+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("vp_"+k,JSON.stringify(v))}catch(e){}}
+};
+const ACCENTS=["#ff8a00","#ef4444","#eab308","#22c55e","#14b8a6","#2f7bff","#8b5cf6","#ec4899","#9a9a9a"];
+const CONTROL_DEFS=[
+  {id:"play",label:"تشغيل / إيقاف",icon:"play",fill:1,locked:1},
+  {id:"prev",label:"السابق",icon:"prev",fill:1},{id:"next",label:"التالي",icon:"next",fill:1},
+  {id:"speed",label:"سرعة التشغيل",icon:"clock"},{id:"shuffle",label:"تشغيل عشوائي",icon:"shuffle",defOff:1},
+  {id:"loop",label:"تكرار",icon:"loop",defOff:1},{id:"bookmark",label:"علامة / فصل",icon:"bookmark",defOff:1},
+  {id:"shot",label:"لقطة شاشة",icon:"camera",defOff:1},
+  {id:"queue",label:"قائمة الانتظار",icon:"list"},{id:"cc",label:"الترجمة",icon:"cc"},
+  {id:"audio",label:"الصوت والمسارات",icon:"audio"},{id:"settings",label:"الإعدادات",icon:"gear"},
+  {id:"panel",label:"لوحة الضبط",icon:"sliders",defOff:1},
+  {id:"pip",label:"صورة داخل صورة",icon:"pip",defOff:1},{id:"full",label:"ملء الشاشة",icon:"full"},
+  {id:"volume",label:"مقياس الصوت",icon:"vol"}
+];
+const defaultSettings={
+  theme:"dark",accent:"#ff8a00",volAccent:false,layout:"grid",resume:true,autoplayNext:true,
+  hideDelay:3,seekStep:10,defaultSpeed:1,volume:.9,muted:false,loop:"off",shuffle:false,
+  subSize:26,subColor:"#ffffff",subBg:.55,subPos:9,subDelay:0,subOn:true,
+  brightness:100,contrast:100,saturate:100,hue:0,fit:"contain",thumbs:true,
+  controls:CONTROL_DEFS.map(c=>({id:c.id,on:!c.defOff})),profiles:{},onboarded:false,
+  language:"ar",startFullscreen:false,playLastOnOpen:false,
+  devMode:false,saveLog:true,logFile:"vlc-log.txt",logDetails:"errors",layoutV2:false
+};
+let S=Object.assign({},defaultSettings,store.get("settings",{}));
+(function(){
+  const stored=Array.isArray(S.controls)?S.controls:[];
+  const onOf=id=>{const f=stored.find(x=>x.id===id);
+    return f?f.on!==false:!CONTROL_DEFS.find(c=>c.id===id).defOff;};
+  if(!S.layoutV2){S.controls=CONTROL_DEFS.map(c=>({id:c.id,on:onOf(c.id)}));S.layoutV2=true;}
+  else{
+    const ids=stored.map(c=>c.id).filter(id=>CONTROL_DEFS.some(c=>c.id===id));
+    CONTROL_DEFS.forEach(c=>{if(!ids.includes(c.id))ids.push(c.id);});
+    S.controls=ids.map(id=>({id,on:onOf(id)}));
+  }
+})();
+const saveS=()=>store.set("settings",S);
+let positions=store.get("positions",{});      // name -> {t,dur,updated}
+let bookmarks=store.get("bookmarks",{});      // name -> [{t,label}]
+let recentNames=store.get("recent",[]);       // [{name,kind,updated}]
+
+/* ---------------- Library state ---------------- */
+let items=[], queue=[], playlists=store.get("playlistsMeta",[]).map(p=>({name:p.name,ids:[]}));
+let currentId=null, view="home", uid=1;
+const video=$("#video"), previewVideo=$("#previewVideo");
+const cur=()=>items.find(i=>i.id===currentId)||null;
+const NAV=[
+  {id:"home",label:"الرئيسية",icon:"home"},
+  {id:"videos",label:"فيديوهات",icon:"film",subs:[["الكل","videos"],["قوائم التشغيل","playlists"]]},
+  {id:"music",label:"موسيقى",icon:"music",subs:[["الفنانون","music"],["الألبومات","music"],["المقاطع","music"],["الأنواع","music"],["قوائم التشغيل","playlists"]]},
+  {id:"network",label:"شبكة",icon:"globe"},
+  {id:"playlists",label:"قوائم التشغيل",icon:"list"},
+  {id:"recent",label:"الأخيرة",icon:"clock"},
+  {id:"discover",label:"اكتشف",icon:"compass"}
+];
+let viewHist=["home"],histIx=0;
+function goView(v,push=true){
+  view=v;
+  if(push&&viewHist[histIx]!==v){viewHist=viewHist.slice(0,histIx+1);viewHist.push(v);histIx++;}
+  showLibrary();
+}
+function renderNav(){
+  $("#mainNav").innerHTML=NAV.map(n=>{
+    let h=`<button class="nav-btn ${view===n.id?"active":""}" data-view="${n.id}">${icon(n.icon)}<span class="lbl">${n.label}</span></button>`;
+    if(n.subs&&view===n.id)h+=n.subs.map(([l,v])=>
+      `<button class="nav-btn nav-sub" data-view="${v}"><span class="lbl">${l}</span></button>`).join("");
+    return h;
+  }).join("");
+  $$("#mainNav .nav-btn").forEach(b=>b.onclick=()=>goView(b.dataset.view));
+  const hb=$("#histBack"),hf=$("#histFwd");
+  if(hb)hb.disabled=histIx<=0;
+  if(hf)hf.disabled=histIx>=viewHist.length-1;
+}
+function progressOf(item){
+  const p=positions[item.name];
+  if(item.id===currentId&&video.duration)return video.currentTime/video.duration;
+  return p&&p.dur?p.t/p.dur:0;
+}
+function isWatched(item){return progressOf(item)>=.92}
+function cardHTML(item){
+  const pr=progressOf(item),watched=isWatched(item);
+  const sub=[item.duration?fmt(item.duration):"",fmtSize(item.size),item.remote?"رابط":item.kind==="audio"?"صوت":"فيديو",
+    item.subs&&item.subs.length?"فيه ترجمة":"",watched?"شفته":pr>.02?"كمّل من "+fmt(pr*(item.duration||0)):""].filter(Boolean).join(" · ");
+  return `<button class="card" data-id="${item.id}">
+    <div class="thumb">${item.thumb?`<img src="${item.thumb}" alt="">`:`<span class="ph">${icon(item.kind==="audio"?"music":"film")}</span>`}
+      ${item.duration?`<span class="dur">${fmt(item.duration)}</span>`:""}
+      ${watched?`<span class="badge">اتشاف</span>`:""}
+      ${pr>.01&&!watched?`<span class="prog"><i style="width:${Math.min(100,pr*100)}%"></i></span>`:""}</div>
+    <div class="meta"><div class="name" title="${esc(item.name)}">${esc(item.name)}</div><div class="sub">${esc(sub)}</div></div>
+  </button>`;
+}
+function bindCards(root){
+  root.querySelectorAll(".card[data-id]").forEach(c=>c.onclick=()=>{
+    const id=+c.dataset.id;
+    if(!queue.includes(id))queue=visibleItems().map(i=>i.id);
+    playItem(id);
+  });
+}
+function visibleItems(){
+  let list=items.slice();
+  if(view==="videos")list=list.filter(i=>i.kind==="video");
+  if(view==="music")list=list.filter(i=>i.kind==="audio");
+  if(view==="network")list=list.filter(i=>i.remote);
+  if(view==="recent")list=list.filter(i=>recentNames.some(r=>r.name===i.name));
+  const q=$("#searchInput").value.trim().toLowerCase();
+  if(q)list=list.filter(i=>i.name.toLowerCase().includes(q));
+  const w=$("#watchSel").value;
+  if(w==="watched")list=list.filter(isWatched);
+  if(w==="unwatched")list=list.filter(i=>!isWatched(i));
+  const s=$("#sortSel").value;
+  if(s==="name")list.sort((a,b)=>a.name.localeCompare(b.name,"ar"));
+  if(s==="size")list.sort((a,b)=>(b.size||0)-(a.size||0));
+  if(s==="duration")list.sort((a,b)=>(b.duration||0)-(a.duration||0));
+  if(s==="added")list.sort((a,b)=>b.addedAt-a.addedAt);
+  return list;
+}
+function gridHTML(list){
+  return `<div class="${S.layout==="list"?"listview":"grid"}">${list.map(cardHTML).join("")}</div>`;
+}
+function renderLibrary(){
+  renderNav();
+  const titles={home:"الرئيسية",videos:"فيديوهات",music:"موسيقى",network:"شبكة",playlists:"قوائم التشغيل",recent:"الأخيرة",discover:"اكتشف"};
+  $("#libTitle").textContent=titles[view];
+  const cnt=view==="playlists"?playlists.length:visibleItems().length;
+  $("#libCount").textContent=cnt?cnt+" عنصر":"";
+  const body=$("#libBody");
+  if(view==="playlists"){renderPlaylists(body);return;}
+  if(view==="discover"){
+    body.innerHTML=`<div class="dropzone"><h2>اكتشف</h2>
+      <p>هنا مكان تصفح الشبكة والمشاركات في التصميم الأصلي. في نسخة المتصفح تقدر تشغّل من رابط مباشر أو تفتح ملفات من جهازك.</p>
+      <div class="row"><button class="btn primary" id="dzUrl2">${icon("globe")}شغّل من رابط</button>
+      <button class="btn" id="dzFiles2">${icon("plus")}افتح ملفات</button></div></div>`;
+    $("#dzUrl2").onclick=openUrlModal;
+    $("#dzFiles2").onclick=()=>$("#fileInput").click();
+    return;
+  }
+  if(!items.length){
+    body.innerHTML=`<div class="dropzone" id="dropzone">
+      <svg class="cone" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 46 48H18z" fill="#ff7a1a"/><path d="M25.5 26h13l3 9h-19z" fill="#fff"/><path d="M21.5 40h21l2.2 6.5H19.3z" fill="#fff" opacity=".92"/><rect x="10" y="48" width="44" height="7" rx="2.5" fill="#e85d04"/></svg>
+      <h2>اسحب فيديو أو محاضرة وسيبها هنا</h2>
+      <p>أو افتح ملفات وفولدرات من جهازك، وحط معاهم ملفات الترجمة (.srt أو .vtt) وهتتظبط لوحدها على نفس الاسم. المشغل بيفتكر وقفت فين في كل ملف.</p>
+      <div class="row"><button class="btn primary" id="dzFiles">${icon("plus")}افتح ملفات</button>
+      <button class="btn" id="dzFolder">${icon("folder")}افتح فولدر</button>
+      <button class="btn" id="dzUrl">${icon("globe")}شغّل من رابط</button></div></div>
+      ${recentNames.length?`<h2 class="sec-title">${icon("clock")}آخر حاجة فتحتها</h2>
+        <div class="empty-note">${recentNames.slice(0,6).map(r=>esc(r.name)).join("<br>")}<br><br>
+        المتصفح مبيقدرش يحتفظ بالملفات نفسها، افتحها تاني وهتكمل من نفس الدقيقة اللي وقفت عندها.</div>`:""}`;
+    $("#dzFiles").onclick=()=>$("#fileInput").click();
+    $("#dzFolder").onclick=()=>$("#folderInput").click();
+    $("#dzUrl").onclick=openUrlModal;
+    bindDropzone($("#dropzone"));
+    return;
+  }
+  if(view==="home"&&!$("#searchInput").value.trim()){
+    const cont=items.filter(i=>{const p=progressOf(i);return p>.02&&p<.92});
+    const rec=items.filter(i=>recentNames.some(r=>r.name===i.name))
+      .sort((a,b)=>(recentNames.find(r=>r.name===b.name)?.updated||0)-(recentNames.find(r=>r.name===a.name)?.updated||0));
+    body.innerHTML=
+      (cont.length?`<h2 class="sec-title">${icon("play","fill")}كمّل المشاهدة</h2>${gridHTML(cont)}`:"")+
+      (rec.length?`<h2 class="sec-title">${icon("clock")}الأخيرة</h2>${gridHTML(rec.slice(0,8))}`:"")+
+      `<h2 class="sec-title">${icon("film")}كل المكتبة</h2>${gridHTML(visibleItems())}`;
+  }else{
+    const list=visibleItems();
+    body.innerHTML=list.length?gridHTML(list)
+      :`<div class="empty-note">مفيش حاجة هنا لسه. اسحب ملفات على الصفحة أو دوس «افتح ملفات».</div>`;
+  }
+  bindCards(body);
+}
+function renderPlaylists(body){
+  body.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px">
+      <button class="btn primary" id="newPl">${icon("plus")}قائمة جديدة من الانتظار الحالي</button>
+      <span class="note" style="align-self:center">قائمة الانتظار بتتكون لوحدها وانت بتفتح ملفات، والقوائم المحفوظة بتفضل بأسمائها.</span></div>`+
+    (playlists.length?`<div class="plist">${playlists.map((p,ix)=>`
+      <div class="pcard"><h3>${esc(p.name)}</h3><p>${p.ids.length?p.ids.length+" عنصر في الجلسة دي":"افتح ملفاتها تاني عشان تشتغل"}</p>
+      <div class="row"><button class="mini-btn" data-play="${ix}" ${p.ids.length?"":"disabled"}>شغّل</button>
+      <button class="mini-btn danger" data-del="${ix}">احذف</button></div></div>`).join("")}</div>`
+      :`<div class="empty-note">لسه مفيش قوائم محفوظة. افتح كام محاضرة وبعدين احفظهم كقائمة.</div>`);
+  $("#newPl").onclick=()=>{
+    if(!queue.length){toast("افتح ملفات الأول عشان يبقى فيه قائمة انتظار تحفظها.");return;}
+    openPrompt("اسم القائمة","مثلًا: محاضرات GIT — أسبوع ٥",name=>{
+      playlists.push({name,ids:queue.slice()});
+      store.set("playlistsMeta",playlists.map(p=>({name:p.name})));
+      renderLibrary();toast("اتحفظت القائمة «"+name+"».");
+    });
+  };
+  body.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{
+    const p=playlists[+b.dataset.play];queue=p.ids.slice();if(queue.length)playItem(queue[0]);
+  });
+  body.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+    playlists.splice(+b.dataset.del,1);
+    store.set("playlistsMeta",playlists.map(p=>({name:p.name})));renderLibrary();
+  });
+}
+function showLibrary(){
+  document.body.classList.remove("player-open");
+  $("#playerView").classList.remove("show");
+  $("#libView").classList.remove("hidden");
+  document.body.classList.remove("immersive","hide-ui");
+  if(currentId&&!video.paused)showMini(true);
+  renderLibrary();
+}
+function showPlayer(){
+  document.body.classList.add("player-open");
+  $("#libView").classList.add("hidden");
+  $("#playerView").classList.add("show");
+  hideMini();
+  // move video back to stage if it was in mini
+  if(video.parentElement!==$("#stage"))$("#stage").prepend(video);
+}
+</script>
+<script>
+"use strict";
+/* ---------------- File intake + batch subtitle matching ---------------- */
+const VIDEO_EXT=/\.(mp4|webm|mkv|avi|mov|m4v|ts|wmv|flv|3gp)$/i;
+const AUDIO_EXT=/\.(mp3|m4a|aac|ogg|opus|flac|wav|wma)$/i;
+const SUB_EXT=/\.(srt|vtt)$/i;
+const baseName=n=>n.replace(/\.[^.]+$/,"").toLowerCase().trim();
+
+async function addFiles(fileList,{playFirst=false}={}){
+  const files=[...fileList];if(!files.length)return;
+  const media=files.filter(f=>VIDEO_EXT.test(f.name)||AUDIO_EXT.test(f.name)||/^(video|audio)\//.test(f.type));
+  const subs=files.filter(f=>SUB_EXT.test(f.name));
+  const added=[];
+  for(const f of media){
+    const exist=items.find(i=>i.name===f.name&&i.size===f.size);
+    if(exist){added.push(exist);continue;}
+    const item={id:uid++,name:f.name,file:f,url:URL.createObjectURL(f),size:f.size,
+      kind:AUDIO_EXT.test(f.name)||f.type.startsWith("audio")?"audio":"video",
+      duration:0,thumb:"",subs:[],addedAt:Date.now(),remote:false};
+    items.push(item);added.push(item);
+  }
+  // batch-match subtitles to videos by basename (also matches existing library items)
+  let matched=0,orphan=[];
+  for(const sf of subs){
+    const text=await sf.text();
+    const cues=parseSubtitles(text);
+    const target=items.find(i=>baseName(i.name)===baseName(sf.name))
+      ||(added.length===1&&subs.length===1?added[0]:null)
+      ||cur();
+    if(target){target.subs.push({name:sf.name,cues});matched++;
+      if(target.id===currentId){activeSub=target.subs.length-1;renderPanel();}}
+    else orphan.push(sf.name);
+  }
+  if(added.length){
+    queue=added.map(i=>i.id);
+    added.forEach(i=>{loadMeta(i);});
+    toast(added.length===1?("اتفتح «"+added[0].name+"»"):("اتفتح "+added.length+" ملف في قائمة الانتظار"));
+    if(playFirst||added.length===1)playItem(added[0].id);
+    else{view=added[0].kind==="audio"?"music":"videos";showLibrary();}
+  }
+  if(matched)toast("اتركّبت الترجمة على "+matched+" ملف تلقائيًا.");
+  if(orphan.length)toast("ملف الترجمة «"+orphan[0]+"» ملقاش فيديو بنفس الاسم، افتحه من لوحة الترجمة وانت مشغّل الفيديو.");
+  if(!added.length&&!subs.length)toast("الملفات دي مش فيديو ولا صوت ولا ترجمة معروفة.");
+  renderNav();
+}
+function loadMeta(item){
+  const v=document.createElement(item.kind==="audio"?"audio":"video");
+  v.muted=true;v.preload="metadata";v.src=item.url;
+  v.onloadedmetadata=()=>{
+    item.duration=v.duration||0;
+    if(item.kind==="video"&&S.thumbs&&isFinite(v.duration)&&v.duration>2){
+      v.currentTime=Math.min(v.duration*.12,v.duration-1);
+    }else{renderLibrarySoft();}
+  };
+  v.onseeked=()=>{
+    try{const c=document.createElement("canvas");c.width=400;c.height=225;
+      c.getContext("2d").drawImage(v,0,0,400,225);item.thumb=c.toDataURL("image/jpeg",.72);}catch(e){}
+    v.removeAttribute("src");renderLibrarySoft();
+  };
+  v.onerror=()=>renderLibrarySoft();
+}
+function renderLibrarySoft(){if(!$("#playerView").classList.contains("show"))renderLibrary();renderNav();}
+
+function addUrl(url){
+  const name=decodeURIComponent(url.split("/").pop().split("?")[0])||url;
+  const item={id:uid++,name,url,size:0,kind:AUDIO_EXT.test(name)?"audio":"video",
+    duration:0,thumb:"",subs:[],addedAt:Date.now(),remote:true};
+  items.push(item);queue=[item.id];loadMeta(item);playItem(item.id);
+}
+
+/* ---------------- Subtitles: parse + custom overlay (delay/size/pos/color) ---------------- */
+let activeSub=-1;
+function parseTime(s){
+  const m=s.trim().replace(",",".").match(/(?:(\d+):)?(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?/);
+  if(!m)return 0;
+  return (+(m[1]||0))*3600+(+m[2])*60+(+m[3])+(+(m[4]||0).toString().padEnd(3,"0"))/1000;
+}
+function parseSubtitles(text){
+  const cues=[];const blocks=text.replace(/\r/g,"").split(/\n\n+/);
+  for(const b of blocks){
+    const lines=b.split("\n").filter(l=>l.trim()!=="");
+    const ti=lines.findIndex(l=>l.includes("-->"));
+    if(ti<0)continue;
+    const [a,z]=lines[ti].split("-->");
+    const txt=lines.slice(ti+1).join("\n").replace(/<[^>]+>/g,"").trim();
+    if(txt)cues.push({start:parseTime(a),end:parseTime(z),text:txt});
+  }
+  return cues.sort((x,y)=>x.start-y.start);
+}
+function updateSubtitle(){
+  const box=$("#subtitleBox");const item=cur();
+  if(!S.subOn||!item||activeSub<0||!item.subs[activeSub]){box.innerHTML="";return;}
+  const t=video.currentTime+S.subDelay;
+  const cue=item.subs[activeSub].cues.find(c=>t>=c.start&&t<=c.end);
+  box.style.bottom=S.subPos+"%";
+  box.innerHTML=cue?`<span style="font-size:${S.subSize}px;color:${S.subColor};
+    background:rgba(0,0,0,${S.subBg});text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8)">${esc(cue.text)}</span>`:"";
+}
+
+/* ---------------- Player core ---------------- */
+let sleepTimer=null,sleepEndsAt=0,abA=null,abB=null,eqCtx=null,eqFilters=null,recorder=null,recChunks=[];
+function playItem(id){
+  const item=items.find(i=>i.id===id);if(!item)return;
+  savePosition();
+  currentId=id;abA=abB=null;
+  activeSub=item.subs.length?0:-1;
+  if(!queue.includes(id))queue=[id];
+  video.src=item.url;previewVideo.src=item.url;
+  video.playbackRate=S.defaultSpeed;
+  video.volume=S.volume;video.muted=S.muted;
+  $("#nowTitle").textContent=item.name;
+  $("#nowPill").textContent=item.kind==="audio"?"موسيقى":"فيديوهات";
+  $("#miniTitle").textContent=item.name;
+  document.title=item.name+" — مشغل فيديو";
+  recentNames=[{name:item.name,kind:item.kind,updated:Date.now()},
+    ...recentNames.filter(r=>r.name!==item.name)].slice(0,30);
+  store.set("recent",recentNames);
+  showPlayer();applyVideoFx();buildBar();renderPanel();updatePlayUI();
+  const p=positions[item.name];
+  const resumeAt=(S.resume&&p&&p.t>5&&(!p.dur||p.t<p.dur-8))?p.t:0;
+  video.onloadedmetadata=()=>{
+    item.duration=video.duration||item.duration;
+    if(resumeAt){video.currentTime=resumeAt;toast("كمّلت من "+fmt(resumeAt)+"، مكان ما وقفت آخر مرة.");}
+    updateTimes();renderSeekMarks();
+  };
+  video.play().catch(()=>{});
+  if(S.startFullscreen&&!document.fullscreenElement)toggleFullscreen();
+  pokeUI();
+}
+function savePosition(){
+  const item=cur();if(!item||!video.duration)return;
+  positions[item.name]={t:video.currentTime,dur:video.duration,updated:Date.now()};
+  store.set("positions",positions);
+}
+setInterval(()=>{if(currentId&&!video.paused)savePosition();},5000);
+addEventListener("beforeunload",savePosition);
+
+function togglePlay(){
+  if(!currentId)return;
+  if(video.paused){video.play().catch(()=>{});flash("play");}else{video.pause();flash("pause");savePosition();}
+}
+function flash(name){
+  $("#flashDisc").innerHTML=icon(name,"fill");
+  const f=$("#centerFlash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
+}
+function step(sec){if(video.duration)video.currentTime=Math.min(video.duration,Math.max(0,video.currentTime+sec));pokeUI();}
+function nextItem(dir=1,auto=false){
+  if(!queue.length)return;
+  let ix=queue.indexOf(currentId);
+  if(S.shuffle&&queue.length>1){let n;do{n=Math.floor(Math.random()*queue.length)}while(n===ix);playItem(queue[n]);return;}
+  ix+=dir;
+  if(ix>=queue.length){if(S.loop==="all"||!auto)ix=0;else return;}
+  if(ix<0)ix=queue.length-1;
+  playItem(queue[ix]);
+}
+video.addEventListener("ended",()=>{
+  savePosition();
+  if(S.loop==="one"){video.currentTime=0;video.play();return;}
+  if(sleepTimer==="end"){sleepTimer=null;toast("مؤقت النوم: وقفنا عند نهاية الفيديو. تصبح على خير.");return;}
+  if(S.autoplayNext)nextItem(1,true);
+});
+video.addEventListener("play",updatePlayUI);
+video.addEventListener("pause",()=>{document.body.classList.remove("hide-ui");updatePlayUI();savePosition();});
+video.addEventListener("waiting",()=>$("#spinner").classList.add("on"));
+video.addEventListener("playing",()=>$("#spinner").classList.remove("on"));
+video.addEventListener("canplay",()=>$("#spinner").classList.remove("on"));
+video.addEventListener("error",()=>{
+  if(!currentId)return;
+  toast("الملف ده المتصفح مقدرش يشغّله، غالبًا الكودك اللي جواه مش مدعوم هنا (بيحصل كتير مع MKV). جرّب نسخة MP4 أو شغّله في VLC.");
+});
+video.addEventListener("timeupdate",()=>{
+  updateTimes();updateSubtitle();
+  if(abA!=null&&abB!=null&&video.currentTime>=abB)video.currentTime=abA;
+});
+video.addEventListener("progress",updateBuffered);
+function updateBuffered(){
+  try{if(video.buffered.length&&video.duration)
+    $("#seekBuf").style.width=(video.buffered.end(video.buffered.length-1)/video.duration*100)+"%";}catch(e){}
+}
+function updateTimes(){
+  const d=video.duration||0,t=video.currentTime||0;
+  $("#timeNow").textContent=fmt(t);$("#timeTotal").textContent=fmt(d);
+  const pct=d?t/d*100:0;
+  $("#seekPlayed").style.width=pct+"%";
+  $("#seekHandle").style.left=pct+"%";
+  $("#seek").setAttribute("aria-valuenow",Math.round(pct));
+  updateBuffered();
+}
+function renderSeekMarks(){
+  const item=cur();const d=video.duration||0;
+  const list=(item&&bookmarks[item.name])||[];
+  $("#seekMarks").innerHTML=d?list.map(b=>`<span class="mark" style="left:${b.t/d*100}%" title="${esc(b.label)}"></span>`).join(""):"";
+}
+function applyVideoFx(){
+  video.style.filter=`brightness(${S.brightness}%) contrast(${S.contrast}%) saturate(${S.saturate}%) hue-rotate(${S.hue}deg)`;
+  $("#stage").className="stage"+(S.fit!=="contain"?" fit-"+S.fit:"");
+}
+function updatePlayUI(){
+  const playing=!video.paused&&!video.ended;
+  const pb=$("#btn-play");if(pb)pb.innerHTML=icon(playing?"pause":"play","fill");
+  $("#miniPlay").innerHTML=icon(playing?"pause":"play","fill");
+  pokeUI();
+}
+/* auto-hide controls while watching */
+let hideT=null;
+function pokeUI(){
+  document.body.classList.remove("hide-ui");
+  clearTimeout(hideT);
+  if(!video.paused&&$("#playerView").classList.contains("show"))
+    hideT=setTimeout(()=>{if(!video.paused&&panelTab===null)document.body.classList.add("hide-ui");},S.hideDelay*1000);
+}
+["mousemove","touchstart"].forEach(ev=>document.addEventListener(ev,()=>{if($("#playerView").classList.contains("show"))pokeUI();},{passive:true}));
+
+/* ---------------- Control bar (customizable order/visibility) ---------------- */
+let panelTab=null; // null | queue | playback | video | audio | subs
+function buildBar(){
+  const row=$("#barRow");
+  const order=S.controls.filter(c=>c.on).map(c=>c.id);
+  const leftIds=["prev","play","next","speed","shuffle","loop","bookmark","shot"];
+  const html={
+    prev:`<button class="cbtn" id="btn-prev" aria-label="السابق" title="السابق (Shift+N)">${icon("prev","fill")}</button>`,
+    play:`<button class="play-btn" id="btn-play" aria-label="تشغيل أو إيقاف" title="تشغيل / إيقاف (مسافة)">${icon(video.paused?"play":"pause","fill")}</button>`,
+    next:`<button class="cbtn" id="btn-next" aria-label="التالي" title="التالي (N)">${icon("next","fill")}</button>`,
+    volume:`<div class="vol"><button class="cbtn" id="btn-mute" aria-label="كتم الصوت" title="كتم (M)">${icon(S.muted||S.volume===0?"mute":"vol")}</button>
+      <div class="cone-vol" id="coneVol" role="slider" aria-label="مستوى الصوت" tabindex="0"><div class="shape"></div><div class="fill" id="coneFill"></div></div></div>`,
+    speed:`<button class="cbtn speed-btn" id="btn-speed" aria-label="سرعة التشغيل" title="السرعة ([ و ])">${video.playbackRate}×</button>`,
+    shuffle:`<button class="cbtn ${S.shuffle?"on":""}" id="btn-shuffle" aria-label="تشغيل عشوائي" title="عشوائي">${icon("shuffle")}</button>`,
+    loop:`<button class="cbtn ${S.loop!=="off"?"on":""}" id="btn-loop" aria-label="تكرار" title="تكرار (L)">${icon("loop")}${S.loop==="one"?'<span class="tag">1</span>':""}</button>`,
+    bookmark:`<button class="cbtn" id="btn-bookmark" aria-label="حط علامة هنا" title="علامة / فصل (B)">${icon("bookmark")}</button>`,
+    shot:`<button class="cbtn" id="btn-shot" aria-label="لقطة شاشة" title="لقطة من الفيديو">${icon("camera")}</button>`,
+    cc:`<button class="cbtn ${S.subOn&&activeSub>=0?"on":""}" id="btn-cc" aria-label="الترجمة" title="الترجمة (C)">${icon("cc")}</button>`,
+    audio:`<button class="cbtn" id="btn-audio" aria-label="الصوت والمسارات" title="الصوت والمسارات">${icon("audio")}</button>`,
+    queue:`<button class="cbtn ${panelTab==="queue"?"on":""}" id="btn-queue" aria-label="قائمة الانتظار" title="قائمة الانتظار (Q)">${icon("list")}</button>`,
+    panel:`<button class="cbtn ${panelTab&&panelTab!=="queue"?"on":""}" id="btn-panel" aria-label="لوحة الضبط" title="ضبط التشغيل والفيديو والصوت والترجمة">${icon("sliders")}</button>`,
+    pip:`<button class="cbtn" id="btn-pip" aria-label="صورة داخل صورة" title="صورة داخل صورة (P)">${icon("pip")}</button>`,
+    settings:`<button class="cbtn" id="btn-settings" aria-label="الإعدادات" title="الإعدادات">${icon("gear")}</button>`,
+    full:`<button class="cbtn" id="btn-full" aria-label="ملء الشاشة" title="ملء الشاشة (F)">${icon("full")}</button>`
+  };
+  const left=order.filter(id=>leftIds.includes(id));
+  const right=order.filter(id=>!leftIds.includes(id));
+  row.innerHTML=left.map(id=>html[id]).join("")+'<div class="sp"></div>'+right.map(id=>html[id]).join("");
+  const on=(id,fn)=>{const el=$("#btn-"+id);if(el)el.onclick=fn;};
+  on("prev",()=>nextItem(-1)); on("next",()=>nextItem(1)); on("play",togglePlay);
+  on("mute",()=>{S.muted=!S.muted;video.muted=S.muted;saveS();buildBar();});
+  on("speed",()=>openPanel("playback"));
+  on("shuffle",()=>{S.shuffle=!S.shuffle;saveS();buildBar();toast(S.shuffle?"التشغيل العشوائي اشتغل.":"التشغيل العشوائي وقف.");});
+  on("loop",cycleLoop); on("bookmark",addBookmark); on("shot",screenshot);
+  on("cc",()=>openPanel("subs")); on("audio",()=>openPanel("audio"));
+  on("queue",()=>openPanel("queue")); on("panel",()=>openPanel("playback"));
+  on("pip",togglePip); on("settings",()=>openSettings()); on("full",toggleFullscreen);
+  bindCone();updatePlayUI();
+}
+function cycleLoop(){
+  S.loop=S.loop==="off"?"all":S.loop==="all"?"one":"off";saveS();buildBar();
+  toast(S.loop==="off"?"التكرار وقف.":S.loop==="all"?"هيكرر قائمة الانتظار كلها.":"هيكرر الفيديو ده بس.");
+}
+function bindCone(){
+  const cone=$("#coneVol");if(!cone)return;
+  const paint=()=>{const f=$("#coneFill");if(f)f.style.width=((S.muted?0:S.volume)*100)+"%";};
+  paint();
+  const setFromEvent=e=>{
+    const r=cone.getBoundingClientRect();
+    S.volume=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+    S.muted=S.volume===0;video.volume=S.volume;video.muted=S.muted;saveS();paint();
+    const m=$("#btn-mute");if(m)m.innerHTML=icon(S.muted?"mute":"vol");
+  };
+  cone.addEventListener("pointerdown",e=>{cone.setPointerCapture(e.pointerId);setFromEvent(e);
+    const mv=ev=>setFromEvent(ev);
+    cone.addEventListener("pointermove",mv);
+    cone.addEventListener("pointerup",()=>cone.removeEventListener("pointermove",mv),{once:true});});
+  cone.addEventListener("keydown",e=>{
+    if(e.key==="ArrowRight"||e.key==="ArrowUp"){S.volume=Math.min(1,S.volume+.05);}
+    if(e.key==="ArrowLeft"||e.key==="ArrowDown"){S.volume=Math.max(0,S.volume-.05);}
+    S.muted=S.volume===0;video.volume=S.volume;video.muted=S.muted;saveS();paint();e.preventDefault();
+  });
+}
+function setSpeed(v){
+  video.playbackRate=Math.min(3,Math.max(.25,v));
+  const b=$("#btn-speed");if(b)b.textContent=(Math.round(video.playbackRate*100)/100)+"×";
+}
+function toggleRecord(){
+  if(recorder){recorder.stop();return;}
+  try{
+    const stream=video.captureStream();
+    recorder=new MediaRecorder(stream,{mimeType:"video/webm"});
+    recChunks=[];
+    recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data);};
+    recorder.onstop=()=>{
+      const blob=new Blob(recChunks,{type:"video/webm"});
+      const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+      a.download=(cur()?baseName(cur().name):"clip")+"-مقطع.webm";a.click();
+      recorder=null;renderPanel();toast("اتحفظ المقطع المسجل.");
+    };
+    recorder.start();renderPanel();toast("التسجيل شغّال، دوس وقف لما تخلص.");
+  }catch(e){recorder=null;toast("التسجيل مش متاح في المتصفح ده.");}
+}
+function screenshot(){
+  if(!video.videoWidth){toast("مفيش صورة لسه عشان تتاخد لقطة.");return;}
+  const c=document.createElement("canvas");c.width=video.videoWidth;c.height=video.videoHeight;
+  c.getContext("2d").drawImage(video,0,0);
+  const a=document.createElement("a");
+  a.href=c.toDataURL("image/png");
+  a.download=(cur()?baseName(cur().name):"frame")+"-"+fmt(video.currentTime).replace(/:/g,"-")+".png";
+  a.click();toast("اتحفظت اللقطة.");
+}
+function addBookmark(){
+  const item=cur();if(!item)return;
+  const t=video.currentTime;
+  openPrompt("اسم العلامة عند "+fmt(t),"مثلًا: بداية الشرح المهم",label=>{
+    bookmarks[item.name]=[...(bookmarks[item.name]||[]),{t,label:label||fmt(t)}].sort((a,b)=>a.t-b.t);
+    store.set("bookmarks",bookmarks);renderSeekMarks();renderPanel();
+    toast("اتحطت علامة عند "+fmt(t)+".");
+  });
+}
+async function togglePip(){
+  try{
+    if(document.pictureInPictureElement)await document.exitPictureInPicture();
+    else await video.requestPictureInPicture();
+  }catch(e){toast("صورة داخل صورة مش متاحة هنا، جرّب المشغل المصغر بدلها.");}
+}
+function toggleFullscreen(){
+  if(document.fullscreenElement){document.exitFullscreen();document.body.classList.remove("immersive");}
+  else{
+    document.body.classList.add("immersive");
+    const el=document.documentElement;
+    if(el.requestFullscreen)el.requestFullscreen().catch(()=>{});
+  }
+  pokeUI();
+}
+document.addEventListener("fullscreenchange",()=>{
+  if(!document.fullscreenElement)document.body.classList.remove("immersive");
+});
+/* mini player */
+function showMini(on){
+  const mini=$("#miniPlayer");
+  if(on){$("#miniStage").appendChild(video);mini.classList.add("show");}
+}
+function hideMini(){$("#miniPlayer").classList.remove("show");}
+$("#miniPlay").onclick=togglePlay;
+$("#miniNext").onclick=()=>nextItem(1);
+$("#miniPrev").onclick=()=>nextItem(-1);
+$("#miniExpand").onclick=()=>{showPlayer();};
+$("#miniClose").onclick=()=>{video.pause();savePosition();hideMini();
+  if(video.parentElement!==$("#stage"))$("#stage").prepend(video);};
+$("#backBtn").onclick=showLibrary;
+$("#miniBtn").onclick=()=>{showLibrary();showMini(true);};
+$("#pipBtnTop").onclick=togglePip;
+</script>
+<script>
+"use strict";
+/* ---------------- Seek bar with hover thumbnail preview ---------------- */
+(function(){
+  const seek=$("#seek"),prev=$("#seekPreview");
+  let scrubbing=false,wasPlaying=false,lastPreview=0;
+  const ratio=e=>{const r=seek.getBoundingClientRect();
+    return Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));};
+  seek.addEventListener("pointerdown",e=>{
+    if(!video.duration)return;
+    scrubbing=true;wasPlaying=!video.paused;video.pause();
+    seek.setPointerCapture(e.pointerId);
+    video.currentTime=ratio(e)*video.duration;updateTimes();
+  });
+  seek.addEventListener("pointermove",e=>{
+    if(!video.duration)return;
+    const r=ratio(e),t=r*video.duration;
+    if(scrubbing){video.currentTime=t;updateTimes();}
+    // thumbnail preview (throttled)
+    const sr=seek.getBoundingClientRect();
+    prev.style.display="block";
+    prev.style.left=Math.min(sr.width-90,Math.max(90,r*sr.width))+"px";
+    $("#previewTime").textContent=fmt(t);
+    const now=Date.now();
+    if(now-lastPreview>140&&previewVideo.src){lastPreview=now;
+      try{previewVideo.currentTime=t;}catch(err){}}
+  });
+  seek.addEventListener("pointerup",()=>{scrubbing=false;if(wasPlaying)video.play().catch(()=>{});savePosition();});
+  seek.addEventListener("pointerleave",()=>{prev.style.display="none";});
+  seek.addEventListener("keydown",e=>{
+    if(e.key==="ArrowRight"){step(S.seekStep);e.preventDefault();}
+    if(e.key==="ArrowLeft"){step(-S.seekStep);e.preventDefault();}
+  });
+})();
+/* stage click / double-click / context menu */
+(function(){
+  const stage=$("#stage");let clickT=null;
+  stage.addEventListener("click",e=>{
+    if(e.target.closest(".topbar,.ctx"))return;
+    if(document.body.classList.contains("hide-ui")){pokeUI();return;}
+    clearTimeout(clickT);
+    clickT=setTimeout(togglePlay,220);
+  });
+  stage.addEventListener("dblclick",e=>{
+    if(e.target.closest(".topbar,.ctx"))return;
+    clearTimeout(clickT);toggleFullscreen();
+  });
+  stage.addEventListener("contextmenu",e=>{
+    e.preventDefault();
+    const menu=$("#ctxMenu");
+    const items=[
+      ["play",video.paused?"شغّل":"وقّف",togglePlay],
+      ["next","التالي",()=>nextItem(1)],
+      ["bookmark","حط علامة هنا",addBookmark],
+      ["camera","لقطة شاشة",screenshot],
+      ["cc","الترجمة",()=>openPanel("subs")],
+      ["audio","الصوت والمسارات",()=>openPanel("audio")],
+      ["list","قائمة الانتظار",()=>openPanel("queue")],
+      ["pip","صورة داخل صورة",togglePip],
+      ["full","ملء الشاشة",toggleFullscreen],
+      ["gear","الإعدادات",()=>openSettings()]
+    ];
+    menu.innerHTML=items.map((it,i)=>`<button data-i="${i}">${icon(it[0])}${it[1]}</button>`).join("");
+    const sr=stage.getBoundingClientRect();
+    menu.classList.add("show");
+    menu.style.left=Math.min(sr.width-240,Math.max(8,e.clientX-sr.left))+"px";
+    menu.style.top=Math.min(sr.height-470,Math.max(8,e.clientY-sr.top))+"px";
+    menu.querySelectorAll("button").forEach(b=>b.onclick=()=>{menu.classList.remove("show");items[+b.dataset.i][2]();});
+  });
+  document.addEventListener("click",e=>{
+    if(!e.target.closest(".ctx"))$("#ctxMenu").classList.remove("show");
+  });
+})();
+
+/* ---------------- Side panel: queue / playback / video / audio / subtitles ---------------- */
+const PANEL_TABS=[["queue","الانتظار"],["playback","التشغيل"],["video","الفيديو"],["audio","الصوت"],["subs","الترجمة"]];
+function openPanel(tab){
+  if(panelTab===tab){closePanel();return;}
+  panelTab=tab;
+  $("#sidePanel").classList.add("show");
+  renderPanel();buildBar();pokeUI();
+}
+function closePanel(){
+  panelTab=null;$("#sidePanel").classList.remove("show");buildBar();pokeUI();
+}
+$("#panelClose").onclick=closePanel;
+function switchRow(label,key,desc=""){
+  return `<div class="rowline"><label>${label}${desc?`<div class="note">${desc}</div>`:""}</label>
+    <span class="switch"><input type="checkbox" data-set="${key}" ${S[key]?"checked":""} aria-label="${label}"><i></i></span></div>`;
+}
+function sliderRow(label,id,min,max,step,val,unit=""){
+  return `<div class="rowline"><label>${label}</label>
+    <input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${label}">
+    <span class="val" id="${id}-val">${val}${unit}</span></div>`;
+}
+function bindSwitches(root){
+  root.querySelectorAll("[data-set]").forEach(el=>el.onchange=()=>{
+    S[el.dataset.set]=el.checked;saveS();
+    if(el.dataset.set==="subOn"){updateSubtitle();buildBar();}
+  });
+}
+function renderPanel(){
+  if(!panelTab)return;
+  $("#panelTitle").textContent=panelTab==="queue"?"قائمة الانتظار":"لوحة الضبط";
+  $("#panelTabs").innerHTML=PANEL_TABS.map(([id,l])=>
+    `<button class="tab ${panelTab===id?"active":""}" data-tab="${id}">${l}</button>`).join("");
+  $$("#panelTabs .tab").forEach(b=>b.onclick=()=>{panelTab=b.dataset.tab;renderPanel();buildBar();});
+  const body=$("#panelBody");const item=cur();
+  if(panelTab==="queue"){
+    body.innerHTML=(queue.length?queue.map(id=>{
+      const it=items.find(i=>i.id===id);if(!it)return"";
+      return `<div class="qitem ${id===currentId?"now":""}" data-q="${id}" role="button" tabindex="0">
+        ${it.thumb?`<img src="${it.thumb}" alt="">`:`<span class="qph">${icon(it.kind==="audio"?"music":"film")}</span>`}
+        <span class="qn"><b>${esc(it.name)}</b><small>${it.duration?fmt(it.duration):""} ${id===currentId?"· شغّال دلوقتي":""}</small></span>
+        <span class="qx" data-qx="${id}" role="button" aria-label="شيل من الانتظار">${icon("x")}</span></div>`;
+    }).join(""):`<p class="note">قائمة الانتظار فاضية.</p>`)+
+    `<h3>حفظ كقائمة</h3><button class="mini-btn" id="saveQueuePl">احفظ الانتظار كقائمة تشغيل</button>
+     <p class="note" style="margin-top:10px">الانتظار ده مؤقت وبيتكون لوحده، والقوائم المحفوظة بتفضل موجودة في المكتبة.</p>`;
+    body.querySelectorAll("[data-q]").forEach(el=>el.onclick=e=>{
+      if(e.target.closest("[data-qx]"))return;playItem(+el.dataset.q);});
+    body.querySelectorAll("[data-qx]").forEach(el=>el.onclick=()=>{
+      queue=queue.filter(id=>id!==+el.dataset.qx);renderPanel();});
+    $("#saveQueuePl").onclick=()=>{
+      openPrompt("اسم القائمة","مثلًا: مراجعة ليلة الامتحان",name=>{
+        playlists.push({name,ids:queue.slice()});
+        store.set("playlistsMeta",playlists.map(p=>({name:p.name})));
+        toast("اتحفظت «"+name+"» في قوائم التشغيل.");});
+    };
+  }
+  if(panelTab==="playback"){
+    const speeds=[.5,.75,1,1.25,1.5,1.75,2,2.5,3];
+    body.innerHTML=`
+      <h3>سرعة التشغيل</h3>
+      <div class="chips">${speeds.map(v=>`<button class="chip ${video.playbackRate===v?"on":""}" data-speed="${v}">${v}×</button>`).join("")}</div>
+      ${sliderRow("سرعة أدق","spd",.25,3,.05,video.playbackRate,"×")}
+      <h3>تقديم وتأخير</h3>
+      <div class="chips">
+        <button class="chip" data-step="-30">−30 ث</button><button class="chip" data-step="-10">−10 ث</button>
+        <button class="chip" data-step="10">+10 ث</button><button class="chip" data-step="30">+30 ث</button>
+        <button class="chip" id="frameStep">فريم واحد ⏭</button></div>
+      <h3>تكرار جزء (A–B)</h3>
+      <div class="chips"><button class="chip" id="abSetA">حدد البداية A</button>
+        <button class="chip" id="abSetB">حدد النهاية B</button>
+        <button class="chip" id="abClear">إلغاء</button></div>
+      <p class="note" id="abNote">${abA!=null?"A عند "+fmt(abA):""} ${abB!=null?"· B عند "+fmt(abB):""}</p>
+      <h3>مؤقت النوم</h3>
+      <div class="chips">${[15,30,45,60].map(m=>`<button class="chip" data-sleep="${m}">${m} دقيقة</button>`).join("")}
+        <button class="chip" data-sleep="end">آخر الفيديو</button>
+        <button class="chip" data-sleep="off">إلغاء</button></div>
+      <p class="note" id="sleepNote">${sleepNoteText()}</p>
+      <h3>العلامات والفصول</h3>
+      <div id="bmList">${bookmarkHTML()}</div>
+      <button class="mini-btn" id="addBm">${icon("bookmark")} حط علامة عند ${fmt(video.currentTime)}</button>
+      <h3>سلوك التشغيل</h3>
+      ${switchRow("كمّل من مكان ما وقفت","resume")}
+      ${switchRow("شغّل اللي بعده لوحده","autoplayNext")}
+      ${switchRow("تشغيل عشوائي","shuffle")}`;
+    body.querySelectorAll("[data-speed]").forEach(b=>b.onclick=()=>{setSpeed(+b.dataset.speed);renderPanel();});
+    const spd=$("#spd");spd.oninput=()=>{setSpeed(+spd.value);$("#spd-val").textContent=spd.value+"×";};
+    body.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>step(+b.dataset.step));
+    $("#frameStep").onclick=()=>{video.pause();video.currentTime+=1/30;};
+    $("#abSetA").onclick=()=>{abA=video.currentTime;renderPanel();};
+    $("#abSetB").onclick=()=>{abB=video.currentTime;if(abA==null)abA=0;renderPanel();toast("هيعيد الجزء من "+fmt(abA)+" لـ "+fmt(abB)+".");};
+    $("#abClear").onclick=()=>{abA=abB=null;renderPanel();};
+    body.querySelectorAll("[data-sleep]").forEach(b=>b.onclick=()=>setSleep(b.dataset.sleep));
+    $("#addBm").onclick=addBookmark;
+    bindBookmarks(body);bindSwitches(body);
+    body.querySelector('[data-set="shuffle"]').addEventListener("change",buildBar);
+  }
+  if(panelTab==="video"){
+    body.innerHTML=`
+      <h3>الصورة</h3>
+      ${sliderRow("السطوع","fx-b",40,160,1,S.brightness,"%")}
+      ${sliderRow("التباين","fx-c",40,160,1,S.contrast,"%")}
+      ${sliderRow("تشبع الألوان","fx-s",0,200,1,S.saturate,"%")}
+      ${sliderRow("درجة اللون","fx-h",-90,90,1,S.hue,"°")}
+      <button class="mini-btn" id="fxReset">رجّع الصورة لأصلها</button>
+      <h3>مقاس العرض</h3>
+      <div class="chips">
+        <button class="chip ${S.fit==="contain"?"on":""}" data-fit="contain">احتواء كامل</button>
+        <button class="chip ${S.fit==="cover"?"on":""}" data-fit="cover">املأ الشاشة</button>
+        <button class="chip ${S.fit==="fill"?"on":""}" data-fit="fill">مدّد</button></div>
+      <h3>أدوات</h3>
+      <div class="chips">
+        <button class="chip" id="vShot">${icon("camera")} لقطة شاشة</button>
+        <button class="chip" id="vPip">${icon("pip")} صورة داخل صورة</button>
+        <button class="chip" id="vMini">${icon("mini")} مشغل مصغر</button>
+        <button class="chip" id="vRec">${recorder?"وقف التسجيل واحفظ":"سجّل مقطع"}</button></div>
+      <p class="note" style="margin-top:12px">${item&&video.videoWidth?("أبعاد الفيديو: "+video.videoWidth+"×"+video.videoHeight):""}</p>`;
+    const fx=(id,key)=>{const el=$("#"+id);el.oninput=()=>{S[key]=+el.value;
+      $("#"+id+"-val").textContent=el.value+(id==="fx-h"?"°":"%");applyVideoFx();saveS();};};
+    fx("fx-b","brightness");fx("fx-c","contrast");fx("fx-s","saturate");fx("fx-h","hue");
+    $("#fxReset").onclick=()=>{S.brightness=S.contrast=S.saturate=100;S.hue=0;saveS();applyVideoFx();renderPanel();};
+    body.querySelectorAll("[data-fit]").forEach(b=>b.onclick=()=>{S.fit=b.dataset.fit;saveS();applyVideoFx();renderPanel();});
+    $("#vShot").onclick=screenshot;$("#vPip").onclick=togglePip;
+    $("#vRec").onclick=toggleRecord;
+    $("#vMini").onclick=()=>{showLibrary();showMini(true);};
+  }
+  if(panelTab==="audio"){
+    const tracks=video.audioTracks?[...video.audioTracks]:[];
+    body.innerHTML=`
+      <h3>مستوى الصوت</h3>
+      ${sliderRow("الصوت","volSlider",0,100,1,Math.round((S.muted?0:S.volume)*100),"%")}
+      ${switchRow("كتم الصوت","muted")}
+      <h3>مسارات الصوت</h3>
+      ${tracks.length?tracks.map((t,i)=>`<button class="bm" data-track="${i}">${icon("audio")} ${esc(t.label||t.language||("مسار "+(i+1)))} ${t.enabled?"· شغّال":""}</button>`).join("")
+        :`<p class="note">المتصفح مش بيعرّض مسارات الصوت اللي جوه الملف، فمش هتقدر تبدّل بين لغات الصوت هنا. دي من الحاجات اللي برنامج سطح المكتب هيعملها.</p>`}
+      <h3>مخرج الصوت</h3>
+      <div id="sinkBox"><p class="note">${typeof video.setSinkId==="function"
+        ?"تقدر تختار السماعة أو الشاشة اللي يطلع منها الصوت."
+        :"المتصفح ده مش بيسمح باختيار مخرج الصوت."}</p>
+      ${typeof video.setSinkId==="function"?`<button class="mini-btn" id="sinkBtn">اختار مخرج الصوت</button>`:""}</div>
+      <h3>معادل الصوت (EQ)</h3>
+      <div class="chips" style="margin-bottom:12px">
+        <button class="chip" data-eq="flat">عادي</button>
+        <button class="chip" data-eq="lecture">محاضرات</button>
+        <button class="chip" data-eq="bass">باس تقيل</button>
+        <button class="chip" data-eq="vocal">صوت واضح</button></div>
+      <div class="eq-grid" id="eqGrid"></div>
+      <p class="note" style="margin-top:10px">وضع «محاضرات» بيرفع وضوح صوت الدكتور وبيقلل الدوشة اللي تحت.</p>`;
+    const vs=$("#volSlider");vs.oninput=()=>{S.volume=vs.value/100;S.muted=S.volume===0;
+      video.volume=S.volume;video.muted=S.muted;saveS();$("#volSlider-val").textContent=vs.value+"%";buildBar();};
+    bindSwitches(body);
+    body.querySelector('[data-set="muted"]').addEventListener("change",()=>{
+      video.muted=S.muted;buildBar();});
+    body.querySelectorAll("[data-track]").forEach(b=>b.onclick=()=>{
+      [...video.audioTracks].forEach((t,i)=>t.enabled=i===+b.dataset.track);renderPanel();});
+    const sb=$("#sinkBtn");
+    if(sb)sb.onclick=async()=>{
+      try{
+        const devs=await navigator.mediaDevices.enumerateDevices();
+        const outs=devs.filter(d=>d.kind==="audiooutput");
+        if(!outs.length||!outs[0].label){toast("المتصفح محتاج إذن ميكروفون عشان يسمّي المخارج، ومش هنطلبه. الصوت هيطلع من المخرج الافتراضي.");return;}
+        $("#sinkBox").innerHTML=outs.map(d=>`<button class="bm" data-sink="${d.deviceId}">${icon("vol")} ${esc(d.label)}</button>`).join("");
+        $$("#sinkBox [data-sink]").forEach(x=>x.onclick=async()=>{
+          try{await video.setSinkId(x.dataset.sink);toast("الصوت هيطلع من المخرج ده.");}
+          catch(e){toast("مقدرناش نبدّل المخرج.");}});
+      }catch(e){toast("مقدرناش نجيب مخارج الصوت.");}
+    };
+    renderEq(body);
+  }
+  if(panelTab==="subs"){
+    const subs=item?item.subs:[];
+    body.innerHTML=`
+      <h3>مسارات الترجمة</h3>
+      ${subs.length?subs.map((s,i)=>`<button class="bm" data-sub="${i}">${icon("cc")} ${esc(s.name)} ${i===activeSub&&S.subOn?"· شغّالة":""}</button>`).join("")
+        :`<p class="note">مفيش ترجمة متركبة على الفيديو ده. حمّل ملف .srt أو .vtt، أو اسحب ملف الترجمة مع الفيديو من الأول وهيتظبط لوحده لو نفس الاسم.</p>`}
+      <div class="chips" style="margin-top:8px">
+        <button class="chip" id="loadSub">حمّل ملف ترجمة</button>
+        <button class="chip" id="subOff">${S.subOn?"اقفل الترجمة":"شغّل الترجمة"}</button></div>
+      <h3>تزامن الترجمة</h3>
+      ${sliderRow("التأخير","subDelay",-10,10,.1,S.subDelay," ث")}
+      <div class="chips"><button class="chip" data-delay="-0.5">−0.5 ث</button>
+        <button class="chip" data-delay="0.5">+0.5 ث</button>
+        <button class="chip" data-delay="reset">صفّر</button></div>
+      <h3>شكل الترجمة</h3>
+      ${sliderRow("حجم الخط","subSize",16,44,1,S.subSize,"")}
+      ${sliderRow("مكانها من تحت","subPos",2,40,1,S.subPos,"%")}
+      ${sliderRow("خلفية النص","subBg",0,100,5,Math.round(S.subBg*100),"%")}
+      <div class="rowline"><label>لون النص</label>
+        <div class="swatches">${["#ffffff","#ffd60a","#7ee787","#79c0ff"].map(c=>
+          `<button class="swatch ${S.subColor===c?"on":""}" data-subcolor="${c}" style="background:${c}" aria-label="لون الترجمة ${c}"></button>`).join("")}</div></div>
+      <p class="note">البحث عن ترجمة جاهزة من الإنترنت (OpenSubtitles) محتاج حساب ومفتاح خدمة، فمش موجود في نسخة المتصفح.</p>`;
+    body.querySelectorAll("[data-sub]").forEach(b=>b.onclick=()=>{
+      activeSub=+b.dataset.sub;S.subOn=true;saveS();updateSubtitle();buildBar();renderPanel();});
+    $("#loadSub").onclick=()=>$("#subInput").click();
+    $("#subOff").onclick=()=>{S.subOn=!S.subOn;saveS();updateSubtitle();buildBar();renderPanel();};
+    const bind=(id,key,scale=1)=>{const el=$("#"+id);el.oninput=()=>{S[key]=+el.value/scale;
+      $("#"+id+"-val").textContent=el.value+(id==="subDelay"?" ث":id==="subPos"||id==="subBg"?"%":"");
+      saveS();updateSubtitle();};};
+    bind("subDelay","subDelay");bind("subSize","subSize");bind("subPos","subPos");bind("subBg","subBg",100);
+    body.querySelectorAll("[data-delay]").forEach(b=>b.onclick=()=>{
+      S.subDelay=b.dataset.delay==="reset"?0:Math.round((S.subDelay+ +b.dataset.delay)*10)/10;
+      saveS();updateSubtitle();renderPanel();});
+    body.querySelectorAll("[data-subcolor]").forEach(b=>b.onclick=()=>{
+      S.subColor=b.dataset.subcolor;saveS();updateSubtitle();renderPanel();});
+  }
+}
+function bookmarkHTML(){
+  const item=cur();const list=(item&&bookmarks[item.name])||[];
+  if(!list.length)return `<p class="note">مفيش علامات لسه. حط علامة عند أي لحظة مهمة وارجعلها بدوسة واحدة.</p>`;
+  return list.map((b,i)=>`<button class="bm" data-bm="${i}"><span class="bt">${fmt(b.t)}</span> ${esc(b.label)}
+    <span class="bx" data-bmx="${i}" role="button" aria-label="احذف العلامة">${icon("x")}</span></button>`).join("");
+}
+function bindBookmarks(root){
+  root.querySelectorAll("[data-bm]").forEach(el=>el.onclick=e=>{
+    if(e.target.closest("[data-bmx]"))return;
+    const item=cur();video.currentTime=bookmarks[item.name][+el.dataset.bm].t;video.play().catch(()=>{});});
+  root.querySelectorAll("[data-bmx]").forEach(el=>el.onclick=()=>{
+    const item=cur();bookmarks[item.name].splice(+el.dataset.bmx,1);
+    store.set("bookmarks",bookmarks);renderSeekMarks();renderPanel();});
+}
+function sleepNoteText(){
+  if(sleepTimer==="end")return "هيوقف عند نهاية الفيديو.";
+  if(sleepEndsAt>Date.now())return "هيوقف بعد "+Math.ceil((sleepEndsAt-Date.now())/60000)+" دقيقة تقريبًا.";
+  return "مفيش مؤقت نوم شغّال.";
+}
+function setSleep(v){
+  clearTimeout(sleepTimer);sleepTimer=null;sleepEndsAt=0;
+  if(v==="off"){toast("مؤقت النوم اتلغى.");}
+  else if(v==="end"){sleepTimer="end";toast("هيوقف عند نهاية الفيديو.");}
+  else{const ms=+v*60000;sleepEndsAt=Date.now()+ms;
+    sleepTimer=setTimeout(()=>{video.pause();sleepEndsAt=0;toast("مؤقت النوم: وقفنا التشغيل. تصبح على خير.");},ms);
+    toast("هيوقف بعد "+v+" دقيقة.");}
+  renderPanel();
+}
+/* EQ via WebAudio (local files) */
+const EQ_FREQS=[60,230,910,3600,14000];
+let eqGains=[0,0,0,0,0];
+function ensureEq(){
+  if(eqCtx)return true;
+  try{
+    eqCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const src=eqCtx.createMediaElementSource(video);
+    eqFilters=EQ_FREQS.map(f=>{const fl=eqCtx.createBiquadFilter();
+      fl.type="peaking";fl.frequency.value=f;fl.Q.value=1;fl.gain.value=0;return fl;});
+    let node=src;eqFilters.forEach(fl=>{node.connect(fl);node=fl;});
+    node.connect(eqCtx.destination);
+    return true;
+  }catch(e){return false;}
+}
+function applyEq(){
+  if(!ensureEq()){toast("المعادل مش متاح في المتصفح ده.");return;}
+  if(eqCtx.state==="suspended")eqCtx.resume();
+  eqFilters.forEach((f,i)=>f.gain.value=eqGains[i]);
+}
+function renderEq(body){
+  const grid=$("#eqGrid");
+  grid.innerHTML=EQ_FREQS.map((f,i)=>`<div><input type="range" min="-12" max="12" step="1"
+    value="${eqGains[i]}" data-eqband="${i}" aria-label="نطاق ${f} هرتز">
+    <label>${f>=1000?(f/1000)+"k":f}Hz</label></div>`).join("");
+  grid.querySelectorAll("[data-eqband]").forEach(el=>el.oninput=()=>{
+    eqGains[+el.dataset.eqband]=+el.value;applyEq();});
+  body.querySelectorAll("[data-eq]").forEach(b=>b.onclick=()=>{
+    const presets={flat:[0,0,0,0,0],lecture:[-4,-1,3,5,2],bass:[7,5,0,-1,-2],vocal:[-2,1,4,5,3]};
+    eqGains=presets[b.dataset.eq].slice();applyEq();renderEq(body);
+    toast("اتظبط المعادل على وضع «"+b.textContent+"».");
+  });
+}
+</script>
+<script>
+"use strict";
+/* ---------------- Modals ---------------- */
+function openModal(html,wide=false){
+  const box=$("#modalBox");
+  box.className="modal"+(wide?" wide":"");
+  box.innerHTML=html;
+  $("#modalOverlay").classList.add("show");
+  const first=box.querySelector("#obDone")||box.querySelector("input")||box.querySelector(".btn.primary")||box.querySelector("button:not(.tbtn)");
+  if(first)setTimeout(()=>first.focus(),30);
+}
+function closeModal(){$("#modalOverlay").classList.remove("show");}
+$("#modalOverlay").addEventListener("click",e=>{if(e.target.id==="modalOverlay")closeModal();});
+function modalHead(title){
+  return `<div class="modal-head"><h2>${title}</h2>
+    <button class="tbtn" style="color:var(--ink)" onclick="closeModal()" aria-label="قفل">${icon("x")}</button></div>`;
+}
+function openPrompt(title,placeholder,onOk){
+  openModal(`${modalHead(title)}<div class="modal-body">
+    <div class="field"><label>${title}</label>
+    <input type="text" id="promptInput" placeholder="${esc(placeholder)}"></div></div>
+    <div class="modal-foot"><button class="btn primary" id="promptOk">حفظ</button>
+    <button class="btn" onclick="closeModal()">إلغاء</button></div>`);
+  const inp=$("#promptInput");
+  const ok=()=>{const v=inp.value.trim();closeModal();onOk(v);};
+  $("#promptOk").onclick=ok;
+  inp.onkeydown=e=>{if(e.key==="Enter")ok();};
+}
+function openUrlModal(){
+  openModal(`${modalHead("شغّل من رابط")}<div class="modal-body">
+    <div class="field"><label>رابط مباشر لملف فيديو أو صوت (MP4 / WebM / MP3)</label>
+    <input type="url" id="urlInput" placeholder="https://example.com/lecture.mp4" dir="ltr" style="text-align:left"></div>
+    <p class="note">روابط البث المباشر HLS (.m3u8) بتشتغل في بعض المتصفحات بس. روابط يوتيوب مش ملفات مباشرة فمش هتشتغل هنا.</p></div>
+    <div class="modal-foot"><button class="btn primary" id="urlOk">شغّل</button>
+    <button class="btn" onclick="closeModal()">إلغاء</button></div>`);
+  const inp=$("#urlInput");
+  const ok=()=>{const v=inp.value.trim();if(!v)return;closeModal();addUrl(v);};
+  $("#urlOk").onclick=ok;inp.onkeydown=e=>{if(e.key==="Enter")ok();};
+}
+
+/* ---------------- Settings (categorized, searchable) ---------------- */
+const SET_CATS=[
+  ["__g","التطبيق"],["general","عام","gear"],["interface","الواجهة","eye"],
+  ["privacy","الخصوصية","eye"],["controls","التحكم","sliders"],
+  ["__g","الوسائط"],["playback","التشغيل","play"],["video","الفيديو","film"],
+  ["audio","الصوت","audio"],["subs","الترجمة","cc"],["library","المكتبة","folder"],
+  ["__g","النظام"],["network","الشبكة","globe"],["performance","الأداء","clock"],
+  ["recording","التسجيل","camera"],["extensions","الإضافات","plus"],
+  ["__g","المشغل"],["customize","تخصيص المشغل","sliders"],
+  ["keys","اختصارات الكيبورد","key"],["about","حول","home"]
+];
+let setCat="general",advOpen=false;
+function setRow(title,desc,control){
+  return `<div class="set-row" data-search="${esc(title+" "+desc)}">
+    <div class="lab"><b>${title}<button class="info" title="${esc(desc)}" aria-label="معلومة عن ${esc(title)}">i</button></b>
+    <p>${desc}</p></div>${control}</div>`;
+}
+function setSwitch(key){return `<span class="switch"><input type="checkbox" data-set="${key}" ${S[key]?"checked":""} aria-label="${key}"><i></i></span>`;}
+function openSettings(cat){
+  if(cat)setCat=cat;
+  openModal(`<div class="set-wrap">
+      <nav class="set-nav">
+        <div class="search">${icon("search")}
+          <input id="setSearch" type="search" placeholder="بحث" aria-label="بحث في الإعدادات"></div>
+        ${SET_CATS.map(([id,l,ic])=>id==="__g"
+        ?`<div class="set-group">${l}</div>`
+        :`<button data-cat="${id}" class="${setCat===id?"active":""}">${icon(ic)}<span>${l}</span></button>`).join("")}</nav>
+      <div class="set-col">
+        <div class="set-top"><span>الإعدادات العامة</span>
+          <button class="tbtn" style="color:var(--ink)" onclick="closeModal()" aria-label="قفل">${icon("x")}</button></div>
+        <div class="set-main" id="setMain"></div>
+      </div>
+    </div>`,true);
+  $$(".set-nav button").forEach(b=>b.onclick=()=>{setCat=b.dataset.cat;
+    $$(".set-nav button").forEach(x=>x.classList.toggle("active",x===b));renderSettings();});
+  $("#setSearch").oninput=e=>{
+    const q=e.target.value.trim();
+    $$("#setMain .set-row").forEach(r=>r.style.display=!q||r.dataset.search.includes(q)?"":"none");
+  };
+  renderSettings();
+}
+function renderSettings(){
+  const m=$("#setMain");if(!m)return;
+  const top=$(".set-top span");
+  if(top){const c=SET_CATS.find(x=>x[0]===setCat);
+    top.textContent=setCat==="general"?"الإعدادات العامة":(c?c[1]:"الإعدادات");}
+  const seg=(key,opts)=>`<div class="seg" style="min-width:230px">${opts.map(([v,l])=>
+    `<button data-seg="${key}" data-val="${v}" class="${String(S[key])===String(v)?"on":""}">${l}</button>`).join("")}</div>`;
+  if(setCat==="general")m.innerHTML=`<h3>المظهر</h3>
+    ${setRow("اللغة","لغة واجهة المشغل.",
+      `<select class="sel" id="langSel"><option value="ar" ${S.language==="ar"?"selected":""}>العربية</option>
+       <option value="en" ${S.language==="en"?"selected":""}>English</option></select>`)}
+    ${setRow("الثيم","غامق، فاتح، أو يمشي مع نظام الجهاز.",seg("theme",[["dark","غامق"],["light","فاتح"],["system","النظام"]]))}
+    ${setRow("لون التمييز","البرتقالي هو روح المخروط، أو اختار لونك.",
+      `<div class="swatches">${ACCENTS.map(c=>`<button class="swatch ${S.accent===c?"on":""}" data-accent="${c}" style="background:${c}" aria-label="لون ${c}"></button>`).join("")}
+       <input type="color" id="accentPick" value="${S.accent}" aria-label="لون مخصص"></div>`)}
+    <h3 style="margin-top:22px">بدء التشغيل</h3>
+    ${setRow("ابدأ بملء الشاشة","أي فيديو تفتحه يبدأ على طول بملء الشاشة.",setSwitch("startFullscreen"))}
+    ${setRow("شغّل آخر ملف عند الفتح","المتصفح مبيحتفظش بالملفات نفسها، فالاختيار ده هيشتغل بجد في نسخة سطح المكتب.",setSwitch("playLastOnOpen"))}
+    ${setRow("كمّل من مكان ما وقفت","المشغل بيفتكر الدقيقة اللي وقفت عندها في كل ملف ويرجعلك ليها.",setSwitch("resume"))}
+    ${setRow("شغّل اللي بعده لوحده","لما الفيديو يخلص، اللي بعده في قائمة الانتظار يشتغل على طول.",setSwitch("autoplayNext"))}
+    <h3 style="margin-top:22px">التشخيص</h3>
+    ${setRow("وضع المطوّر","يعرض تفاصيل تقنية زيادة وقت المشاكل.",setSwitch("devMode"))}
+    ${setRow("حفظ سجل الأخطاء","تسجيل الأخطاء اللي تحصل على الجهاز ده عشان تقدر تبعتها لو فيه مشكلة.",setSwitch("saveLog"))}
+    ${setRow("ملف السجل","اسم ملف السجل، وزر التصفح بينزّله على جهازك.",
+      `<div class="log-field"><input type="text" id="logFileInput" value="${esc(S.logFile)}" aria-label="اسم ملف السجل">
+       <button class="mini-btn" id="logBrowse">تصفح</button></div>`)}
+    ${setRow("تفاصيل السجل","إيه اللي يتسجل في ملف السجل.",
+      `<select class="sel" id="logDetailsSel">
+        <option value="errors" ${S.logDetails==="errors"?"selected":""}>الأخطاء بس</option>
+        <option value="warnings" ${S.logDetails==="warnings"?"selected":""}>الأخطاء والتحذيرات</option>
+        <option value="all" ${S.logDetails==="all"?"selected":""}>كل حاجة</option></select>`)}
+    <button class="adv-bar" id="advBar">خيارات متقدمة ${icon(advOpen?"x":"plus")}</button>
+    ${advOpen?`
+    ${setRow("سرعة افتراضية","السرعة اللي يبدأ بيها كل فيديو جديد. المحاضرات غالبًا 1.5 أو 2.",
+      `<select class="sel" id="defSpeed">${[.75,1,1.25,1.5,1.75,2,2.5].map(v=>`<option ${S.defaultSpeed===v?"selected":""}>${v}</option>`).join("")}</select>`)}
+    ${setRow("خطوة الأسهم","الأسهم يمين وشمال بتقدّم وترجّع كام ثانية.",
+      `<select class="sel" id="seekStepSel">${[5,10,15,30].map(v=>`<option ${S.seekStep===v?"selected":""}>${v}</option>`).join("")}</select>`)}
+    ${setRow("إخفاء أزرار التحكم","الأزرار تختفي بعد كام ثانية وانت بتتفرج.",
+      `<select class="sel" id="hideSel">${[2,3,5,8].map(v=>`<option ${S.hideDelay===v?"selected":""}>${v}</option>`).join("")}</select>`)}
+    ${setRow("مسح سجل الأخطاء","يمسح السجل المحفوظ على الجهاز ده.",`<button class="mini-btn danger" id="wipeLog">امسح السجل</button>`)}`:""}`;
+  if(setCat==="interface")m.innerHTML=`<h3>الواجهة</h3>
+    ${setRow("المظهر","غامق، فاتح، أو يمشي مع نظام الجهاز.",seg("theme",[["dark","غامق"],["light","فاتح"],["system","النظام"]]))}
+    ${setRow("لون التمييز","اللون الأساسي للأزرار وشريط التقدم. البرتقالي هو روح المخروط.",
+      `<div class="swatches">${ACCENTS.map(c=>`<button class="swatch ${S.accent===c?"on":""}" data-accent="${c}" style="background:${c}" aria-label="لون ${c}"></button>`).join("")}
+       <input type="color" id="accentPick" value="${S.accent}" aria-label="لون مخصص"></div>`)}
+    ${setRow("لوّن مخروط الصوت","مخروط مستوى الصوت يتملي بلون التمييز بدل الأبيض.",setSwitch("volAccent"))}
+    ${setRow("إخفاء أزرار التحكم","الأزرار تختفي بعد كام ثانية وانت بتتفرج، وترجع مع حركة الماوس.",
+      `<select class="sel" id="hideSel">${[2,3,5,8].map(v=>`<option ${S.hideDelay===v?"selected":""}>${v}</option>`).join("")}</select>`)}
+    ${setRow("عرض المكتبة","شبكة بصور مصغرة ولا قائمة مدمجة.",seg("layout",[["grid","شبكة"],["list","قائمة"]]))}`;
+  if(setCat==="playback")m.innerHTML=`<h3>التشغيل</h3>
+    ${setRow("التكرار","تكرار قائمة الانتظار كلها، أو الفيديو الحالي بس، أو من غير تكرار.",
+      seg("loop",[["off","من غير"],["all","الكل"],["one","واحد"]]))}
+    ${setRow("تشغيل عشوائي","اللي بعده يبقى عشوائي من قائمة الانتظار.",setSwitch("shuffle"))}
+    ${setRow("كمّل من مكان ما وقفت","يرجع لنفس الدقيقة في كل ملف.",setSwitch("resume"))}
+    ${setRow("مؤقت النوم","من لوحة الضبط، تبويب التشغيل، تقدر توقف التشغيل بعد وقت محدد أو عند نهاية الفيديو.",
+      `<button class="mini-btn" id="goSleep">افتح لوحة التشغيل</button>`)}`;
+  if(setCat==="video")m.innerHTML=`<h3>الفيديو</h3>
+    ${setRow("مقاس العرض","احتواء كامل من غير قص، أو ملء الشاشة مع قص، أو تمديد.",
+      seg("fit",[["contain","احتواء"],["cover","ملء"],["fill","تمديد"]]))}
+    ${setRow("ضبط الصورة","السطوع والتباين والألوان من لوحة الضبط، تبويب الفيديو.",
+      `<button class="mini-btn" id="goVideo">افتح ضبط الفيديو</button>`)}
+    ${setRow("لقطة شاشة","احفظ أي فريم كصورة PNG من زرار الكاميرا في شريط التحكم.",`<span class="note">زرار الكاميرا</span>`)}`;
+  if(setCat==="audio")m.innerHTML=`<h3>الصوت</h3>
+    ${setRow("مستوى الصوت الافتراضي","الصوت اللي يبدأ بيه التشغيل.",
+      `<input type="range" id="setVol" min="0" max="100" value="${Math.round(S.volume*100)}" style="max-width:190px" aria-label="مستوى الصوت">`)}
+    ${setRow("معادل الصوت","وضع المحاضرات بيرفع وضوح صوت الدكتور. من لوحة الضبط، تبويب الصوت.",
+      `<button class="mini-btn" id="goAudio">افتح ضبط الصوت</button>`)}
+    ${setRow("مسارات ومخارج الصوت","المتصفح بيقيّد تبديل مسارات الصوت جوه الملف واختيار المخرج، ودي من حدود نسخة الويب.",
+      `<span class="note">حدود المتصفح</span>`)}`;
+  if(setCat==="subs")m.innerHTML=`<h3>الترجمة</h3>
+    ${setRow("الترجمة شغّالة","إظهار الترجمة المتركبة على الفيديو.",setSwitch("subOn"))}
+    ${setRow("حجم الخط","حجم خط الترجمة على الشاشة.",
+      `<input type="range" id="setSubSize" min="16" max="44" value="${S.subSize}" style="max-width:190px" aria-label="حجم خط الترجمة">`)}
+    ${setRow("مطابقة تلقائية","لو سحبت ملف الترجمة مع الفيديو وبنفس الاسم، بيتركب لوحده. وينفع لفولدر كامل مرة واحدة.",
+      `<span class="note">شغّالة</span>`)}
+    ${setRow("ضبط متقدم","التزامن واللون والمكان من لوحة الضبط، تبويب الترجمة.",
+      `<button class="mini-btn" id="goSubs">افتح ضبط الترجمة</button>`)}`;
+  if(setCat==="library")m.innerHTML=`<h3>المكتبة</h3>
+    ${setRow("عرض المكتبة","شبكة أو قائمة، مع بحث وترتيب وفلترة اللي شفته واللي لسه.",
+      seg("layout",[["grid","شبكة"],["list","قائمة"]]))}
+    ${setRow("مسح سجل المشاهدة","يمسح أماكن الوقوف والأخيرة والعلامات المحفوظة على الجهاز ده.",
+      `<button class="mini-btn danger" id="wipeHist">امسح السجل</button>`)}
+    ${setRow("الملفات نفسها","المتصفح مبيحتفظش بالملفات، فبعد قفل الصفحة هتحتاج تفتحها تاني. أماكن الوقوف والعلامات بتفضل محفوظة.",
+      `<span class="note">حدود المتصفح</span>`)}`;
+  if(setCat==="privacy")m.innerHTML=`<h3>الخصوصية</h3>
+    ${setRow("الملفات على جهازك","المشغل بيقرا ملفاتك محليًا في المتصفح ومبيبعتش أي حاجة لأي سيرفر.",`<span class="note">دايمًا</span>`)}
+    ${setRow("افتكر مكان الوقوف","حفظ الدقيقة اللي وقفت عندها والأخيرة والعلامات على الجهاز ده بس.",setSwitch("resume"))}
+    ${setRow("مسح سجل المشاهدة","يمسح أماكن الوقوف والأخيرة والعلامات المحفوظة.",`<button class="mini-btn danger" id="wipeHist2">امسح السجل</button>`)}`;
+  if(setCat==="controls")m.innerHTML=`<h3>التحكم</h3>
+    ${setRow("خطوة الأسهم","الأسهم يمين وشمال بتقدّم وترجّع كام ثانية.",
+      `<select class="sel" id="seekStepSel2">${[5,10,15,30].map(v=>`<option ${S.seekStep===v?"selected":""}>${v}</option>`).join("")}</select>`)}
+    ${setRow("إخفاء أزرار التحكم","الأزرار تختفي بعد كام ثانية وانت بتتفرج.",
+      `<select class="sel" id="hideSel2">${[2,3,5,8].map(v=>`<option ${S.hideDelay===v?"selected":""}>${v}</option>`).join("")}</select>`)}
+    ${setRow("اختصارات الكيبورد","كل الاختصارات في مكان واحد.",`<button class="mini-btn" id="goKeys2">شوف الاختصارات</button>`)}
+    ${setRow("تخصيص شريط التحكم","رتب الأزرار واقفل اللي مش بتستخدمه واحفظ ملفات شخصية.",`<button class="mini-btn" id="goCustom2">خصّص المشغل</button>`)}`;
+  if(setCat==="network")m.innerHTML=`<h3>الشبكة</h3>
+    ${setRow("تشغيل من رابط","رابط مباشر لملف MP4 أو WebM أو MP3 يشتغل على طول.",`<button class="mini-btn" id="goUrl2">افتح رابط</button>`)}
+    ${setRow("البث المباشر HLS","روابط .m3u8 بتشتغل في بعض المتصفحات بس، ودي حدود نسخة الويب.",`<span class="note">حسب المتصفح</span>`)}
+    ${setRow("مشاركة الشبكة المحلية","تصفح ملفات أجهزة الشبكة (SMB وDLNA) محتاج برنامج سطح المكتب.",`<span class="note">نسخة سطح المكتب</span>`)}`;
+  if(setCat==="performance")m.innerHTML=`<h3>الأداء</h3>
+    ${setRow("صور مصغرة للمكتبة","توليد صورة من كل فيديو لعرضها في المكتبة. اقفلها لو جهازك تقيل أو ملفاتك كبيرة.",setSwitch("thumbs"))}
+    ${setRow("معاينة شريط التقدم","صورة الفريم وانت بتحرك على شريط التقدم.",`<span class="note">شغّالة</span>`)}
+    ${setRow("فك ترميز بالهاردوير","المتصفح بيقرره لوحده حسب الجهاز والصيغة.",`<span class="note">تلقائي</span>`)}`;
+  if(setCat==="recording")m.innerHTML=`<h3>التسجيل</h3>
+    ${setRow("تسجيل مقطع","سجّل جزء من الفيديو الشغّال واحفظه WebM على جهازك.",`<button class="mini-btn" id="goRec2">من لوحة الفيديو</button>`)}
+    ${setRow("لقطة شاشة","احفظ أي فريم كصورة PNG من زرار الكاميرا.",`<span class="note">زرار الكاميرا</span>`)}`;
+  if(setCat==="extensions")m.innerHTML=`<h3>الإضافات</h3>
+    <p class="note" style="font-size:13.5px">الإضافات والسكربتات من عالم برنامج سطح المكتب. نسخة الويب دي هي الواجهة والتشغيل الأساسي، وNeon هيكملها كبرنامج كامل بالإضافات وباقي قدرات VLC.</p>`;
+  if(setCat==="customize")renderCustomize(m);
+  if(setCat==="keys")m.innerHTML=`<h3>اختصارات الكيبورد</h3>${keysTable()}`;
+  if(setCat==="about")m.innerHTML=`<h3>حول</h3>
+    <p class="note" style="font-size:14px">مشغل فيديو بواجهة مستوحاة من إعادة تصميم VLC اللي عملها Juxtopposed في فيديو
+    «I Redesigned VLC After 25 Years»، ودي نسخة ويب شغّالة فعلًا: مكتبة، قائمة انتظار وقوائم محفوظة، ترجمة بمطابقة تلقائية وضبط كامل،
+    سرعة لحد 3×، علامات وفصول، مؤقت نوم، معادل صوت، مشغل مصغر وصورة داخل صورة، إعدادات مصنفة، تخصيص لشريط التحكم، وثيمات وألوان.</p>
+    <p class="note" style="font-size:14px">اللي نسخة المتصفح متقدرش عليه: تشغيل كل الصيغ والكودكات زي MKV بكل أنواعه،
+    تبديل مسارات الصوت جوه الملف، الاحتفاظ بالملفات نفسها بعد قفل الصفحة، والبحث عن ترجمة من الإنترنت.
+    دي الحاجات اللي نسخة سطح المكتب هتكملها.</p>
+    <p class="note">التصميم الأصلي: <a href="https://www.figma.com/community/file/1691465999134370980/vlc-redesign" target="_blank" rel="noopener" style="color:var(--accent)">VLC Redesign by Juxtopposed</a> على Figma، مرخّص CC BY 4.0.</p>
+    <p class="note">مشروع غير رسمي، مش تابع لـ VideoLAN. VLC علامة تجارية لأصحابها.</p>
+    ${setRow("حمّل المشغل كملف","ملف HTML واحد فيه المشغل كله، يشتغل من أي متصفح ويتبعت لأي حد.",
+      `<button class="mini-btn" id="dlPlayer2">حمّل الملف</button>`)}`;
+  // bind
+  bindSwitches(m);
+  m.querySelectorAll("[data-seg]").forEach(b=>b.onclick=()=>{
+    S[b.dataset.seg]=b.dataset.val;saveS();applyTheme();applyVideoFx();renderSettings();renderLibrarySoft();buildBar();});
+  m.querySelectorAll("[data-accent]").forEach(b=>b.onclick=()=>{S.accent=b.dataset.accent;saveS();applyTheme();renderSettings();});
+  const ap=$("#accentPick");if(ap)ap.oninput=()=>{S.accent=ap.value;saveS();applyTheme();};
+  const ds=$("#defSpeed");if(ds)ds.onchange=()=>{S.defaultSpeed=+ds.value;saveS();};
+  const lg=$("#langSel");if(lg)lg.onchange=()=>{
+    if(lg.value==="en"){lg.value="ar";toast("الواجهة عربية دلوقتي، والإنجليزي هييجي مع نسخة سطح المكتب.");}
+    S.language=lg.value;saveS();};
+  const ab=$("#advBar");if(ab)ab.onclick=()=>{advOpen=!advOpen;renderSettings();};
+  const lf=$("#logFileInput");if(lf)lf.onchange=()=>{S.logFile=lf.value.trim()||"vlc-log.txt";saveS();};
+  const ld=$("#logDetailsSel");if(ld)ld.onchange=()=>{S.logDetails=ld.value;saveS();};
+  const lb=$("#logBrowse");if(lb)lb.onclick=downloadLog;
+  const wl=$("#wipeLog");if(wl)wl.onclick=()=>{store.set("log",[]);toast("اتمسح سجل الأخطاء.");};
+  const ss=$("#seekStepSel");if(ss)ss.onchange=()=>{S.seekStep=+ss.value;saveS();};
+  const hs=$("#hideSel");if(hs)hs.onchange=()=>{S.hideDelay=+hs.value;saveS();};
+  const sv=$("#setVol");if(sv)sv.oninput=()=>{S.volume=sv.value/100;video.volume=S.volume;saveS();buildBar();};
+  const sz=$("#setSubSize");if(sz)sz.oninput=()=>{S.subSize=+sz.value;saveS();updateSubtitle();};
+  const go=(id,tab)=>{const el=$(id);if(el)el.onclick=()=>{closeModal();
+    if(!currentId){toast("افتح فيديو الأول عشان لوحة الضبط تظهر.");return;}
+    showPlayer();panelTab=null;openPanel(tab);};};
+  go("#goSleep","playback");go("#goVideo","video");go("#goAudio","audio");go("#goSubs","subs");
+  const ss2=$("#seekStepSel2");if(ss2)ss2.onchange=()=>{S.seekStep=+ss2.value;saveS();};
+  const hs2=$("#hideSel2");if(hs2)hs2.onchange=()=>{S.hideDelay=+hs2.value;saveS();};
+  const gk=$("#goKeys2");if(gk)gk.onclick=()=>{setCat="keys";openSettings("keys");};
+  const gc=$("#goCustom2");if(gc)gc.onclick=()=>{setCat="customize";openSettings("customize");};
+  const dl2=$("#dlPlayer2");if(dl2)dl2.onclick=downloadPlayer;
+  const gu=$("#goUrl2");if(gu)gu.onclick=()=>{closeModal();openUrlModal();};
+  const gr=$("#goRec2");if(gr)gr.onclick=()=>{closeModal();
+    if(!currentId){toast("افتح فيديو الأول عشان تسجل منه.");return;}
+    showPlayer();panelTab=null;openPanel("video");};
+  const wipe2=$("#wipeHist2");if(wipe2)wipe2.onclick=()=>{
+    positions={};bookmarks={};recentNames=[];
+    store.set("positions",positions);store.set("bookmarks",bookmarks);store.set("recent",recentNames);
+    renderSeekMarks();renderLibrarySoft();toast("اتمسح سجل المشاهدة والعلامات.");};
+  const wipe=$("#wipeHist");if(wipe)wipe.onclick=()=>{
+    positions={};bookmarks={};recentNames=[];
+    store.set("positions",positions);store.set("bookmarks",bookmarks);store.set("recent",recentNames);
+    renderSeekMarks();renderLibrarySoft();toast("اتمسح سجل المشاهدة والعلامات.");};
+  m.querySelector('[data-set="volAccent"]')?.addEventListener("change",applyTheme);
+  m.querySelector('[data-set="shuffle"]')?.addEventListener("change",buildBar);
+  m.querySelector('[data-set="subOn"]')?.addEventListener("change",()=>{updateSubtitle();buildBar();});
+}
+/* customize control bar: drag to reorder, toggle visibility, profiles */
+function renderCustomize(m){
+  m.innerHTML=`<h3>تخصيص المشغل</h3>
+    <div class="seg" style="max-width:300px;margin:10px 0 12px">
+      <button class="on">مشغل الفيديو</button>
+      <button id="custAudio">مشغل الصوت</button></div>
+    <p class="note" style="margin-bottom:14px">اسحب البلاطات عشان ترتب شريط التحكم، ودوس على أي بلاطة عشان تظهرها أو تخفيها من الشريط.</p>
+    <div class="custom-grid" id="customList">${S.controls.map(c=>{
+      const def=CONTROL_DEFS.find(d=>d.id===c.id);
+      return `<button class="custom-tile ${c.on?"on":"off"}" draggable="true" data-cid="${c.id}"
+        title="${def.locked?"زرار أساسي":"دوس للإظهار أو الإخفاء، واسحب للترتيب"}">
+        ${icon(def.icon,def.fill?"fill":"")}<span>${def.label}</span></button>`;}).join("")}</div>
+    <div style="display:flex;gap:10px;margin-top:18px">
+      <button class="btn" id="custCancel">إلغاء</button>
+      <span style="flex:1"></span>
+      <button class="btn" id="saveProfile">احفظ كملف شخصي</button>
+      <button class="btn" id="resetControls">رجّع الأصلي</button>
+      <button class="btn primary" id="custSave">حفظ</button></div>
+    <h3 style="margin-top:22px">الملفات الشخصية</h3>
+    <div id="profileList">${Object.keys(S.profiles).length
+      ?Object.keys(S.profiles).map(n=>`<div class="rowline"><label>${esc(n)}</label>
+        <button class="mini-btn" data-profile="${esc(n)}">فعّل</button>
+        <button class="mini-btn danger" data-profile-del="${esc(n)}">احذف</button></div>`).join("")
+      :`<p class="note">لسه مفيش ملفات شخصية محفوظة.</p>`}</div>`;
+  $("#custAudio").onclick=()=>toast("نفس ترتيب الأزرار بيطبق على مشغل الصوت كمان.");
+  $("#custCancel").onclick=closeModal;
+  $("#custSave").onclick=()=>{saveS();buildBar();closeModal();toast("اتحفظ ترتيب شريط التحكم.");};
+  let dragId=null,justDragged=false;
+  m.querySelectorAll(".custom-tile").forEach(el=>{
+    el.onclick=()=>{
+      if(justDragged)return;
+      const def=CONTROL_DEFS.find(d=>d.id===el.dataset.cid);
+      if(def.locked){toast("زرار التشغيل أساسي ومبيتخفيش.");return;}
+      const c=S.controls.find(x=>x.id===el.dataset.cid);
+      c.on=!c.on;saveS();buildBar();renderCustomize(m);
+    };
+    el.addEventListener("dragstart",()=>{dragId=el.dataset.cid;el.classList.add("dragging");});
+    el.addEventListener("dragend",()=>{el.classList.remove("dragging");justDragged=true;
+      setTimeout(()=>justDragged=false,80);});
+    el.addEventListener("dragover",e=>{e.preventDefault();
+      if(!dragId||dragId===el.dataset.cid)return;
+      const from=S.controls.findIndex(c=>c.id===dragId);
+      const to=S.controls.findIndex(c=>c.id===el.dataset.cid);
+      const [moved]=S.controls.splice(from,1);S.controls.splice(to,0,moved);
+      saveS();buildBar();renderCustomize(m);
+    });
+  });
+  $("#saveProfile").onclick=()=>{
+    closeModal();
+    openPrompt("اسم الملف الشخصي","مثلًا: وضع المحاضرات",name=>{
+      if(!name)return;
+      S.profiles[name]=JSON.parse(JSON.stringify(S.controls));saveS();
+      toast("اتحفظ الملف الشخصي «"+name+"».");openSettings("customize");});
+  };
+  $("#resetControls").onclick=()=>{
+    S.controls=CONTROL_DEFS.map(c=>({id:c.id,on:!c.defOff}));saveS();buildBar();renderCustomize(m);};
+  m.querySelectorAll("[data-profile]").forEach(b=>b.onclick=()=>{
+    S.controls=JSON.parse(JSON.stringify(S.profiles[b.dataset.profile]));saveS();buildBar();renderCustomize(m);
+    toast("اتفعّل «"+b.dataset.profile+"».");});
+  m.querySelectorAll("[data-profile-del]").forEach(b=>b.onclick=()=>{
+    delete S.profiles[b.dataset.profileDel];saveS();renderCustomize(m);});
+}
+function keysTable(){
+  const rows=[
+    ["تشغيل / إيقاف","Space أو K"],["تقديم / تأخير","← →"],["الصوت","↑ ↓"],
+    ["ملء الشاشة","F"],["كتم الصوت","M"],["صورة داخل صورة","P"],
+    ["التالي / السابق","N / Shift+N"],["السرعة أسرع / أبطأ","] / ["],
+    ["الترجمة","C"],["قائمة الانتظار","Q"],["التكرار","L"],["علامة هنا","B"],
+    ["فريم لقدام / لورا",". / ,"],["القفز بنسبة من الفيديو","0 لحد 9"],["قفل اللوحات","Esc"]
+  ];
+  return `<table class="keys-table">${rows.map(r=>`<tr><td>${r[0]}</td><td><kbd>${r[1]}</kbd></td></tr>`).join("")}</table>`;
+}
+function openKeys(){
+  openModal(`${modalHead("اختصارات الكيبورد")}<div class="modal-body">${keysTable()}</div>`);
+}
+
+/* ---------------- Theme ---------------- */
+function applyTheme(){
+  const dark=S.theme==="dark"||(S.theme==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
+  document.body.classList.toggle("light",!dark);
+  document.body.classList.toggle("vol-accent",!!S.volAccent);
+  document.documentElement.style.setProperty("--accent",S.accent);
+  const tl=$("#themeLbl");if(tl)tl.textContent=dark?"الوضع الفاتح":"الوضع الليلي";
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(S.theme==="system")applyTheme();});
+function toggleTheme(){
+  const toDark=document.body.classList.contains("light");
+  S.theme=toDark?"dark":"light";saveS();applyTheme();
+}
+$("#navSettings").onclick=()=>openSettings();
+
+
+/* ---------------- Onboarding (first run: theme / accent / layout) ---------------- */
+function maybeOnboard(){
+  if(S.onboarded)return;
+  openModal(`<div class="modal-body"><div class="onboard">
+    <svg class="cone" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 46 48H18z" fill="#ff8a00"/><path d="M25.5 26h13l3 9h-19z" fill="#fff"/><path d="M21.5 40h21l2.2 6.5H19.3z" fill="#fff" opacity=".92"/><rect x="10" y="48" width="44" height="7" rx="2.5" fill="#e85d04"/></svg>
+    <h2>اختار المظهر واللون اللي يعجبك</h2>
+    <p>نفس روح VLC بس بواجهة هادية ونضيفة: مكتبة، قائمة انتظار، ترجمة بتتظبط لوحدها، وسرعة لحد 3× للمحاضرات.</p>
+    <div class="theme-tiles" id="obTheme">
+      <button class="theme-tile ${S.theme==="light"?"on":""}" data-v="light"><span class="theme-swatch ts-light"></span>فاتح</button>
+      <button class="theme-tile ${S.theme==="dark"?"on":""}" data-v="dark"><span class="theme-swatch ts-dark"></span>غامق</button>
+      <button class="theme-tile ${S.theme==="system"?"on":""}" data-v="system"><span class="theme-swatch ts-system"></span>النظام</button>
+    </div>
+    <div class="grp" style="text-align:center">لون التمييز</div>
+    <div class="swatches" id="obAccent">${ACCENTS.map(c=>
+      `<button class="swatch ${S.accent===c?"on":""}" data-c="${c}" style="background:${c}" aria-label="لون ${c}"></button>`).join("")}</div>
+    <div class="grp" style="text-align:center">عرض المكتبة</div>
+    <div class="seg" id="obLayout" style="max-width:280px;margin:0 auto">
+      <button data-v="grid" class="${S.layout==="grid"?"on":""}">شبكة</button>
+      <button data-v="list" class="${S.layout==="list"?"on":""}">قائمة</button></div>
+    <p class="note" style="margin-top:16px">أهم اختصارات: <kbd>Space</kbd> تشغيل وإيقاف،
+      <kbd>←</kbd><kbd>→</kbd> تقديم وتأخير، <kbd>F</kbd> ملء الشاشة، <kbd>]</kbd> تسريع المحاضرة.</p>
+  </div></div>
+  <div class="modal-foot"><button class="btn primary" id="obDone" style="flex:1;justify-content:center">يلا بينا</button></div>`);
+  $$("#obTheme .theme-tile").forEach(b=>b.onclick=()=>{
+    S.theme=b.dataset.v;saveS();applyTheme();
+    $$("#obTheme .theme-tile").forEach(x=>x.classList.toggle("on",x===b));});
+  $$("#obLayout button").forEach(b=>b.onclick=()=>{
+    S.layout=b.dataset.v;saveS();renderLibrary();
+    $$("#obLayout button").forEach(x=>x.classList.toggle("on",x===b));});
+  $$("#obAccent .swatch").forEach(b=>b.onclick=()=>{
+    S.accent=b.dataset.c;saveS();applyTheme();
+    $$("#obAccent .swatch").forEach(x=>x.classList.toggle("on",x===b));});
+  $("#obDone").onclick=()=>{S.onboarded=true;saveS();closeModal();toast("اسحب أول فيديو أو محاضرة على الصفحة وهيشتغل على طول.");};
+}
+
+/* ---------------- Inputs: pickers, drag & drop, keyboard ---------------- */
+$("#addBtn").onclick=()=>$("#fileInput").click();
+$("#navAdd").onclick=()=>$("#fileInput").click();
+$("#histBack").onclick=()=>{if(histIx>0){histIx--;goView(viewHist[histIx],false);}};
+$("#histFwd").onclick=()=>{if(histIx<viewHist.length-1){histIx++;goView(viewHist[histIx],false);}};
+const SORTS=[["added","الأحدث إضافة"],["name","الاسم"],["size","الحجم"],["duration","المدة"]];
+$("#sortBtn").onclick=()=>{
+  const curIx=SORTS.findIndex(x=>x[0]===$("#sortSel").value);
+  const nxt=SORTS[(curIx+1)%SORTS.length];
+  $("#sortSel").value=nxt[0];renderLibrary();toast("الترتيب: "+nxt[1]);
+};
+$("#overflowBtn").onclick=e=>{
+  e.stopPropagation();
+  const menu=$("#libMenu");
+  const w=$("#watchSel").value;
+  const items=[
+    ["folder","افتح فولدر",()=>$("#folderInput").click()],
+    ["globe","شغّل من رابط",openUrlModal],
+    null,
+    ["eye","الكل"+(w==="all"?" ✓":""),()=>{$("#watchSel").value="all";renderLibrary();}],
+    ["eye","لسه ما شفتوش"+(w==="unwatched"?" ✓":""),()=>{$("#watchSel").value="unwatched";renderLibrary();}],
+    ["check","شفته"+(w==="watched"?" ✓":""),()=>{$("#watchSel").value="watched";renderLibrary();}],
+    null,
+    ["download","حمّل المشغل كملف",downloadPlayer],
+    ["sliders","تخصيص المشغل",()=>openSettings("customize")],
+    ["key","اختصارات الكيبورد",openKeys],
+    ["moon","تبديل المظهر",toggleTheme],
+    ["gear","الإعدادات",()=>openSettings()]
+  ];
+  menu.innerHTML=items.map((it,i)=>it===null?'<div class="sep"></div>'
+    :`<button data-i="${i}">${icon(it[0])}${it[1]}</button>`).join("");
+  menu.classList.toggle("show");
+  menu.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    menu.classList.remove("show");items[+b.dataset.i][2]();});
+};
+document.addEventListener("click",e=>{
+  if(!e.target.closest("#libMenu,#overflowBtn"))$("#libMenu").classList.remove("show");
+});
+$("#fileInput").onchange=e=>{addFiles(e.target.files);e.target.value="";};
+$("#folderInput").onchange=e=>{addFiles(e.target.files);e.target.value="";};
+$("#subInput").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f||!cur())return;
+  const cues=parseSubtitles(await f.text());
+  cur().subs.push({name:f.name,cues});activeSub=cur().subs.length-1;S.subOn=true;saveS();
+  updateSubtitle();buildBar();renderPanel();
+  toast(cues.length?("اتركّبت الترجمة «"+f.name+"»."):"ملف الترجمة ده مقدرناش نقراه.");
+};
+$("#searchInput").oninput=renderLibrary;
+$("#sortSel").onchange=renderLibrary;
+$("#watchSel").onchange=renderLibrary;
+$("#viewToggle").onclick=()=>{
+  S.layout=S.layout==="grid"?"list":"grid";saveS();renderLibrary();
+  $("#viewToggle").innerHTML=icon(S.layout==="grid"?"grid":"list");
+};
+function bindDropzone(el){
+  if(!el)return;
+  ["dragenter","dragover"].forEach(ev=>el.addEventListener(ev,e=>{e.preventDefault();el.classList.add("over");}));
+  ["dragleave","drop"].forEach(ev=>el.addEventListener(ev,e=>{e.preventDefault();el.classList.remove("over");}));
+}
+let dragCount=0;
+addEventListener("dragenter",e=>{e.preventDefault();dragCount++;$("#dragVeil").classList.add("show");});
+addEventListener("dragleave",e=>{dragCount--;if(dragCount<=0){dragCount=0;$("#dragVeil").classList.remove("show");}});
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{
+  e.preventDefault();dragCount=0;$("#dragVeil").classList.remove("show");
+  if(e.dataTransfer.files.length)addFiles(e.dataTransfer.files,{playFirst:e.dataTransfer.files.length===1});
+});
+document.addEventListener("keydown",e=>{
+  const tag=(e.target.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="textarea"||tag==="select")return;
+  if(e.key==="Escape"){
+    if($("#modalOverlay").classList.contains("show")){closeModal();return;}
+    if(panelTab){closePanel();return;}
+    if(document.body.classList.contains("immersive")&&!document.fullscreenElement)
+      document.body.classList.remove("immersive");
+    return;
+  }
+  if(!currentId)return;
+  const k=e.key.toLowerCase();
+  if(e.key===" "||k==="k"){e.preventDefault();togglePlay();}
+  else if(e.key==="ArrowRight")step(S.seekStep);
+  else if(e.key==="ArrowLeft")step(-S.seekStep);
+  else if(e.key==="ArrowUp"){S.volume=Math.min(1,S.volume+.05);S.muted=false;
+    video.volume=S.volume;video.muted=false;saveS();buildBar();e.preventDefault();}
+  else if(e.key==="ArrowDown"){S.volume=Math.max(0,S.volume-.05);
+    video.volume=S.volume;saveS();buildBar();e.preventDefault();}
+  else if(k==="f")toggleFullscreen();
+  else if(k==="m"){S.muted=!S.muted;video.muted=S.muted;saveS();buildBar();}
+  else if(k==="p")togglePip();
+  else if(k==="n")nextItem(e.shiftKey?-1:1);
+  else if(k==="]")setSpeed(video.playbackRate+.25);
+  else if(k==="[")setSpeed(video.playbackRate-.25);
+  else if(k==="c"){S.subOn=!S.subOn;saveS();updateSubtitle();buildBar();}
+  else if(k==="q")openPanel("queue");
+  else if(k==="l")cycleLoop();
+  else if(k==="b")addBookmark();
+  else if(k==="."){video.pause();video.currentTime+=1/30;}
+  else if(k===","){video.pause();video.currentTime-=1/30;}
+  else if(/^[0-9]$/.test(k)&&video.duration)video.currentTime=video.duration*(+k)/10;
+  pokeUI();
+});
+
+/* ---------------- Error log (Diagnostics) ---------------- */
+function logEvent(level,msg){
+  if(!S.saveLog)return;
+  if(S.logDetails==="errors"&&level!=="error")return;
+  const log=store.get("log",[]);
+  log.push({t:new Date().toISOString(),level,msg:String(msg).slice(0,300)});
+  store.set("log",log.slice(-80));
+}
+addEventListener("error",e=>logEvent("error",e.message||"خطأ غير معروف"));
+addEventListener("unhandledrejection",e=>logEvent("error",e.reason&&e.reason.message||e.reason||"رفض غير معالج"));
+function downloadLog(){
+  const log=store.get("log",[]);
+  const text=log.length?log.map(x=>x.t+" ["+x.level+"] "+x.msg).join("\n")
+    :"مفيش أخطاء متسجلة. المشغل شغّال نضيف.";
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+  a.download=S.logFile||"vlc-log.txt";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast("نزل ملف السجل «"+a.download+"».");
+}
+
+/* ---------------- Download the player itself as one HTML file ---------------- */
+function downloadPlayer(){
+  const clone=document.documentElement.cloneNode(true);
+  const q=sel=>clone.querySelector(sel);
+  const clear=sel=>{const el=q(sel);if(el)el.innerHTML="";};
+  ["#toasts","#libBody","#mainNav","#barRow","#panelBody","#libMenu","#ctxMenu","#modalBox","#subtitleBox","#seekMarks"].forEach(clear);
+  ["#libMenu","#ctxMenu","#modalOverlay","#dragVeil","#miniPlayer","#sidePanel"].forEach(sel=>{
+    const el=q(sel);if(el)el.classList.remove("show");});
+  ["#video","#previewVideo"].forEach(sel=>{const el=q(sel);
+    if(el){el.removeAttribute("src");el.removeAttribute("style");}});
+  const body=clone.querySelector("body");
+  if(body)body.classList.remove("player-open","immersive","hide-ui");
+  const pv=q("#playerView");if(pv)pv.classList.remove("show");
+  const lv=q("#libView");if(lv)lv.classList.remove("hidden");
+  const nt=q("#nowTitle");if(nt)nt.textContent="—";
+  const mt=q("#miniTitle");if(mt)mt.textContent="—";
+  const np=q("#nowPill");if(np)np.textContent="فيديوهات";
+  const si=q("#searchInput");if(si)si.removeAttribute("value");
+  const lc=q("#libCount");if(lc)lc.textContent="";
+  const title=q("title");if(title)title.textContent="مشغل فيديو";
+  const html="<!doctype html>\n"+clone.outerHTML;
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+  a.download="مشغل-فيديو.html";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast("نزل «مشغل-فيديو.html»، ملف واحد فيه المشغل كله. افتحه في أي متصفح أو ابعته لأي حد، بيشتغل من غير نت والخط بس اللي بييجي من النت لو متاح.");
+}
+$("#navDownload").onclick=downloadPlayer;
+
+/* ---------------- Init ---------------- */
+applyTheme();
+$("#viewToggle").innerHTML=icon(S.layout==="grid"?"grid":"list");
+video.volume=S.volume;video.muted=S.muted;
+renderLibrary();
+buildBar();
+maybeOnboard();
+</script>
+</body>
+</html>
