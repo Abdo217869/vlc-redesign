@@ -5,6 +5,7 @@ import os
 import random
 import re
 import socket
+import sys
 import threading
 import time
 from collections import deque
@@ -24,12 +25,16 @@ from core.video_renderer import VideoFrameBuffer
 
 
 def _bootstrap_vlc_dll() -> Optional[str]:
-    candidates = [
-        os.environ.get("VLC_DIR", ""),
+    candidates = [os.environ.get("VLC_DIR", "")]
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates.append(str(exe_dir / "vlc"))
+        candidates.append(str(exe_dir / "_internal" / "vlc"))
+    candidates.extend([
         str(Path(__file__).resolve().parent.parent / "vlc"),
         r"C:\Program Files\VideoLAN\VLC",
         r"C:\Program Files (x86)\VideoLAN\VLC",
-    ]
+    ])
     for folder in candidates:
         if folder and os.path.isfile(os.path.join(folder, "libvlc.dll")):
             try:
@@ -127,7 +132,6 @@ class VlcEngine(QObject):
     osdMessage = Signal(str)
 
     # Internal thread-safe marshalling signals
-    _logReceived = Signal(dict)
     _subitemsResolved = Signal(str, list, list)
     _renderersUpdated = Signal()
 
@@ -228,8 +232,11 @@ class VlcEngine(QObject):
         self._rd_lock = threading.Lock()
         self._active_renderer_name = ""
 
-        # libVLC Log Ring Buffer
+        # libVLC Log Ring Buffer (thread-safe deque, flushed periodically to UI — never emits signals from C threads)
         self._logs: deque[dict[str, str]] = deque(maxlen=600)
+        self._logs_lock = threading.Lock()
+        self._logs_dirty = False
+        self._shutting_down = False
         self._log_cb_ref = None
         self._vsnprintf = self._load_vsnprintf()
 
@@ -251,7 +258,6 @@ class VlcEngine(QObject):
         except Exception:
             self._audio_bridge = None
 
-        self._logReceived.connect(self._append_log_entry, Qt.QueuedConnection)
         self._subitemsResolved.connect(self._on_subitems_resolved, Qt.QueuedConnection)
         self._renderersUpdated.connect(self.renderersChanged.emit, Qt.QueuedConnection)
 
@@ -387,14 +393,15 @@ class VlcEngine(QObject):
         args = self._build_vlc_args()
         self._inst = vlc.Instance(*args)
 
-        # Capture libVLC logs cleanly (also silences console spam in normal runs)
+        # Capture libVLC logs cleanly into thread-safe ring buffer (zero per-line Qt signals from C threads)
         try:
             vsn = self._vsnprintf
-            log_sig = self._logReceived
             lvl_names = {0: "DEBUG", 2: "NOTICE", 3: "WARNING", 4: "ERROR"}
 
             @vlc.CallbackDecorators.LogCb
             def _log_cb(data, level, ctx, fmt, va_args):
+                if self._shutting_down:
+                    return
                 try:
                     msg = ""
                     if fmt and vsn is not None and va_args:
@@ -404,22 +411,16 @@ class VlcEngine(QObject):
                             msg = buf.value.decode("utf-8", errors="ignore")
                     if not msg and fmt:
                         msg = fmt.decode("utf-8", errors="ignore") if isinstance(fmt, bytes) else str(fmt)
-                    module_name = "vlc"
-                    try:
-                        if ctx:
-                            res = vlc.libvlc_log_get_context(ctx)
-                            if isinstance(res, tuple) and res and res[0]:
-                                m0 = res[0]
-                                module_name = m0.decode("utf-8", errors="ignore") if isinstance(m0, bytes) else str(m0)
-                    except Exception:
-                        pass
-                    log_sig.emit({
+                    entry = {
                         "time": datetime.now().strftime("%H:%M:%S"),
                         "level": lvl_names.get(int(level), "INFO"),
                         "level_num": int(level),
-                        "module": module_name,
+                        "module": "vlc",
                         "message": msg.strip(),
-                    })
+                    }
+                    with self._logs_lock:
+                        self._logs.append(entry)
+                        self._logs_dirty = True
                 except Exception:
                     pass
 
@@ -862,7 +863,8 @@ class VlcEngine(QObject):
 
     @Property("QVariantList", notify=logsChanged)
     def vlcLogs(self) -> list[dict[str, str]]:
-        return list(self._logs)
+        with self._logs_lock:
+            return list(self._logs)
 
     # --- Core Playback & Source Opening ---
     @Slot(str)
@@ -2395,7 +2397,9 @@ class VlcEngine(QObject):
     # --- Logs management ---
     @Slot()
     def clearLogs(self) -> None:
-        self._logs.clear()
+        with self._logs_lock:
+            self._logs.clear()
+            self._logs_dirty = False
         self.logsChanged.emit()
 
     @Slot(str, result=bool)
@@ -2403,7 +2407,9 @@ class VlcEngine(QObject):
         if not file_path:
             return False
         try:
-            lines = [f"[{e['time']}] [{e['level']}] ({e['module']}) {e['message']}" for e in self._logs]
+            with self._logs_lock:
+                snap = list(self._logs)
+            lines = [f"[{e['time']}] [{e['level']}] ({e['module']}) {e['message']}" for e in snap]
             Path(file_path).write_text("\n".join(lines), encoding="utf-8")
             return True
         except Exception:
@@ -2411,6 +2417,10 @@ class VlcEngine(QObject):
 
     # --- Internal Polling Timers ---
     def _poll_state(self) -> None:
+        if self._logs_dirty:
+            with self._logs_lock:
+                self._logs_dirty = False
+            self.logsChanged.emit()
         # Poll Convert / Save progress if active
         if self._is_converting and self._conv_mp is not None:
             try:
@@ -2509,6 +2519,7 @@ class VlcEngine(QObject):
             self._library.updateResumePosition(self._current_path, self._position_ms, self._duration_ms)
 
     def shutdown(self) -> None:
+        self._shutting_down = True
         self._frame_buffer.set_shutting_down(True)
         self._persist_resume_position()
         if self._is_recording:
