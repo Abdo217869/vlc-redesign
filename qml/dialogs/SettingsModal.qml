@@ -322,11 +322,10 @@ Rectangle {
                             }
 
                             SettingRow {
-                                title: i18n.strings["set_check_updates"] || "Check for updates"
-                                subtitle: i18n.strings["set_check_updates_desc"] || ""
+                                title: i18n.strings["always_on_top"] || "Always on Top"
                                 ToggleSwitch {
-                                    checked: settingsMgr.values["check_updates"] !== false
-                                    onToggled: (v) => settingsMgr.set("check_updates", v)
+                                    checked: settingsMgr.values["always_on_top"] === true
+                                    onToggled: (v) => settingsMgr.set("always_on_top", v)
                                 }
                             }
 
@@ -557,10 +556,33 @@ Rectangle {
                             }
                             SettingRow {
                                 title: i18n.strings["set_deinterlace"] || "Deinterlacing"
+                                Row {
+                                    spacing: 8
+                                    ComboBox {
+                                        model: ["auto", "off", "on"]
+                                        currentIndex: Math.max(0, model.indexOf(settingsMgr.values["deinterlace_mode"] || "auto"))
+                                        onActivated: (idx) => vlcEngine.setDeinterlaceMode(model[idx])
+                                    }
+                                    ComboBox {
+                                        model: ["yadif", "blend", "bob", "linear", "x"]
+                                        currentIndex: Math.max(0, model.indexOf(settingsMgr.values["deinterlace_filter"] || "yadif"))
+                                        onActivated: (idx) => { settingsMgr.set("deinterlace_filter", model[idx]); vlcEngine.setDeinterlaceMode(vlcEngine.deinterlaceMode) }
+                                    }
+                                }
+                            }
+                            SettingRow {
+                                title: i18n.strings["video_transform"] || "Rotate / Flip"
                                 ComboBox {
-                                    model: ["auto", "off", "on"]
-                                    currentIndex: Math.max(0, model.indexOf(settingsMgr.values["deinterlace_mode"] || "auto"))
-                                    onActivated: (idx) => settingsMgr.set("deinterlace_mode", model[idx])
+                                    model: ["none", "90", "180", "270", "hflip", "vflip"]
+                                    currentIndex: Math.max(0, model.indexOf(settingsMgr.values["video_transform"] || "none"))
+                                    onActivated: (idx) => settingsMgr.set("video_transform", model[idx])
+                                }
+                            }
+                            SettingRow {
+                                title: i18n.strings["video_sharpen"] || "Sharpen"
+                                ToggleSwitch {
+                                    checked: settingsMgr.values["video_sharpen"] === true
+                                    onToggled: (v) => settingsMgr.set("video_sharpen", v)
                                 }
                             }
                             SettingRow {
@@ -620,6 +642,52 @@ Rectangle {
                                 }
                             }
                             SettingRow {
+                                title: i18n.strings["audio_device"] || "Output Device"
+                                ComboBox {
+                                    Layout.preferredWidth: 210
+                                    model: vlcEngine.audioDevices
+                                    textRole: "name"
+                                    currentIndex: {
+                                        for (var i = 0; i < vlcEngine.audioDevices.length; i++) {
+                                            if (vlcEngine.audioDevices[i].active) return i
+                                        }
+                                        return 0
+                                    }
+                                    onActivated: (idx) => {
+                                        if (idx >= 0 && idx < vlcEngine.audioDevices.length)
+                                            vlcEngine.setAudioDevice(vlcEngine.audioDevices[idx].id)
+                                    }
+                                }
+                            }
+                            SettingRow {
+                                title: i18n.strings["stereo_mode"] || "Stereo Mode"
+                                ComboBox {
+                                    model: ["stereo", "mono", "left", "right", "reverse", "dolby"]
+                                    currentIndex: Math.max(0, model.indexOf(vlcEngine.audioChannelMode || "stereo"))
+                                    onActivated: (idx) => vlcEngine.setAudioChannelMode(model[idx])
+                                }
+                            }
+                            SettingRow {
+                                title: i18n.strings["audio_preferred_lang"] || "Preferred Audio Language"
+                                ComboBox {
+                                    model: ["en", "ar", "fr", "es", "de", "ja"]
+                                    currentIndex: Math.max(0, model.indexOf(settingsMgr.values["audio_preferred_lang"] || "en"))
+                                    onActivated: (idx) => settingsMgr.set("audio_preferred_lang", model[idx])
+                                }
+                            }
+                            SettingRow {
+                                title: i18n.strings["audio_time_stretch"] || "Pitch-preserving Speed"
+                                ToggleSwitch { checked: settingsMgr.values["audio_time_stretch"] !== false; onToggled: (v) => settingsMgr.set("audio_time_stretch", v) }
+                            }
+                            SettingRow {
+                                title: i18n.strings["audio_compressor"] || "Compressor"
+                                ToggleSwitch { checked: settingsMgr.values["audio_compressor"] === true; onToggled: (v) => settingsMgr.set("audio_compressor", v) }
+                            }
+                            SettingRow {
+                                title: i18n.strings["audio_spatializer"] || "Spatializer"
+                                ToggleSwitch { checked: settingsMgr.values["audio_spatializer"] === true; onToggled: (v) => settingsMgr.set("audio_spatializer", v) }
+                            }
+                            SettingRow {
                                 title: i18n.strings["set_normalize_audio"] || "Volume normalization"
                                 ToggleSwitch { checked: settingsMgr.values["normalize_audio"] === true; onToggled: (v) => settingsMgr.set("normalize_audio", v) }
                             }
@@ -642,6 +710,46 @@ Rectangle {
                             SettingRow {
                                 title: i18n.strings["set_sub_font_size"] || "Subtitle font size"
                                 SpinBox { from: 12; to: 56; value: settingsMgr.values["sub_font_size"] || 24; onValueModified: settingsMgr.set("sub_font_size", value) }
+                            }
+                            SettingRow {
+                                title: i18n.strings["set_sub_color"] || "Subtitle text color"
+                                Row {
+                                    spacing: 6
+                                    Repeater {
+                                        model: ["#FFFFFF", "#FFF176", "#80DEEA", "#A5D6A7", "#FFAB91"]
+                                        delegate: Rectangle {
+                                            required property string modelData
+                                            width: 22; height: 22; radius: 11; color: modelData
+                                            border.width: (settingsMgr.values["sub_color"] || "#FFFFFF").toUpperCase() === modelData ? 2.5 : 1
+                                            border.color: Theme.accent
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: settingsMgr.set("sub_color", modelData) }
+                                        }
+                                    }
+                                }
+                            }
+                            SettingRow {
+                                title: i18n.strings["set_sub_bg_opacity"] || "Subtitle background opacity"
+                                StyledSlider {
+                                    implicitWidth: 150; from: 0.0; to: 1.0
+                                    value: settingsMgr.values["sub_bg_opacity"] !== undefined ? settingsMgr.values["sub_bg_opacity"] : 0.55
+                                    onMoved: (v) => settingsMgr.set("sub_bg_opacity", Math.round(v * 20) / 20)
+                                }
+                            }
+                            SettingRow {
+                                title: i18n.strings["sub_encoding"] || "Subtitle Encoding"
+                                ComboBox {
+                                    model: ["auto", "UTF-8", "Windows-1256", "Windows-1252", "ISO-8859-6"]
+                                    currentIndex: Math.max(0, model.indexOf(settingsMgr.values["sub_encoding"] || "auto"))
+                                    onActivated: (idx) => settingsMgr.set("sub_encoding", model[idx])
+                                }
+                            }
+                            SettingRow {
+                                title: i18n.strings["sub_margin"] || "Subtitle Position Margin (px)"
+                                SpinBox { from: -200; to: 200; stepSize: 10; value: settingsMgr.values["sub_margin"] || 0; onValueModified: settingsMgr.set("sub_margin", value) }
+                            }
+                            SettingRow {
+                                title: i18n.strings["show_sub_timeline"] || "Show Subtitle Timeline on Seekbar"
+                                ToggleSwitch { checked: settingsMgr.values["show_sub_timeline"] !== false; onToggled: (v) => settingsMgr.set("show_sub_timeline", v) }
                             }
                             SettingRow {
                                 title: i18n.strings["set_sub_preferred_lang"] || "Preferred subtitle language"
@@ -793,7 +901,7 @@ Rectangle {
                             visible: settingsOverlay.activeTab === "extensions"
                             Layout.fillWidth: true; spacing: 10
 
-                            Text { text: (i18n.strings["set_extensions_desc"] || "Manage extensions") + " — built-in features only; no external extension system yet."; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                            Text { text: (i18n.strings["set_extensions_desc"] || "Manage extensions") + " — " + (i18n.strings["extensions_builtin_note"] || ""); wrapMode: Text.WordWrap; Layout.fillWidth: true; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
 
                             Repeater {
                                 model: [
@@ -801,8 +909,7 @@ Rectangle {
                                     { id: "dlna",          title: "ext_dlna",          desc: "ext_dlna_desc" },
                                     { id: "smb",           title: "ext_smb",           desc: "ext_smb_desc" },
                                     { id: "visualizer",    title: "ext_visualizer",    desc: "ext_visualizer_desc" },
-                                    { id: "auto_resume",   title: "ext_auto_resume",   desc: "ext_auto_resume_desc" },
-                                    { id: "discord_rpc",   title: "ext_discord_rpc",   desc: "ext_discord_rpc_desc" }
+                                    { id: "auto_resume",   title: "ext_auto_resume",   desc: "ext_auto_resume_desc" }
                                 ]
                                 delegate: SettingRow {
                                     required property var modelData

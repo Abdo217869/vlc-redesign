@@ -10,14 +10,23 @@ import "dialogs"
 
 ApplicationWindow {
     id: win
-    width: 1366
-    height: 820
+    width: settingsMgr.values["window_w"] > 640 ? settingsMgr.values["window_w"] : 1366
+    height: settingsMgr.values["window_h"] > 480 ? settingsMgr.values["window_h"] : 820
     minimumWidth: 960
     minimumHeight: 620
     visible: true
     title: i18n.strings["app_name"] || "VLC Media Player"
-    flags: Qt.Window | Qt.FramelessWindowHint
+    flags: Qt.Window | Qt.FramelessWindowHint | (settingsMgr.values["always_on_top"] === true ? Qt.WindowStaysOnTopHint : 0)
     color: Theme.bgMain
+
+    onClosing: {
+        if (visibility === Window.Windowed) {
+            settingsMgr.set("window_x", x)
+            settingsMgr.set("window_y", y)
+            settingsMgr.set("window_w", width)
+            settingsMgr.set("window_h", height)
+        }
+    }
 
     // Live Arabic RTL / English LTR mirroring across the entire UI
     LayoutMirroring.enabled: i18n.isRtl
@@ -169,29 +178,18 @@ ApplicationWindow {
             }
         }
 
-        // Drag & Drop files (media + subtitles) directly onto VLC
+        // Drag & Drop files or folders (media + subtitles) directly onto VLC
         DropArea {
             anchors.fill: parent
             z: 200
             onDropped: (drop) => {
                 if (drop.hasUrls && drop.urls.length > 0) {
-                    var mediaPaths = []
+                    var list = []
                     for (var i = 0; i < drop.urls.length; i++) {
-                        var u = drop.urls[i].toString()
-                        var lower = u.toLowerCase()
-                        if (lower.endsWith(".srt") || lower.endsWith(".vtt") || lower.endsWith(".ass") || lower.endsWith(".ssa")) {
-                            vlcEngine.addSubtitleFile(u)
-                        } else {
-                            mediaPaths.push(u)
-                        }
+                        list.push(drop.urls[i].toString())
                     }
-                    if (mediaPaths.length === 1) {
-                        vlcEngine.openMedia(mediaPaths[0])
-                        win.activeTab = "player"
-                    } else if (mediaPaths.length > 1) {
-                        vlcEngine.playList(mediaPaths, 0)
-                        win.activeTab = "player"
-                    }
+                    vlcEngine.openDroppedUrls(list)
+                    win.activeTab = "player"
                 }
             }
         }
@@ -368,16 +366,16 @@ ApplicationWindow {
             z: 30
         }
 
-        // Bottom-right resize grip for frameless window
-        MouseArea {
-            visible: !win.isFullscreen && win.visibility !== Window.Maximized
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            width: 14; height: 14
-            cursorShape: Qt.SizeFDiagCursor
-            z: 201
-            onPressed: win.startSystemResize(Qt.RightEdge | Qt.BottomEdge)
-        }
+        // All 8 edge & corner 6px invisible resize handles for frameless window
+        property bool canResize: !win.isFullscreen && win.visibility !== Window.Maximized
+        MouseArea { visible: parent.canResize; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.leftMargin: 6; anchors.rightMargin: 6; height: 6; cursorShape: Qt.SizeVerCursor; z: 201; onPressed: win.startSystemResize(Qt.TopEdge) }
+        MouseArea { visible: parent.canResize; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.leftMargin: 6; anchors.rightMargin: 6; height: 6; cursorShape: Qt.SizeVerCursor; z: 201; onPressed: win.startSystemResize(Qt.BottomEdge) }
+        MouseArea { visible: parent.canResize; anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: 6; anchors.bottomMargin: 6; width: 6; cursorShape: Qt.SizeHorCursor; z: 201; onPressed: win.startSystemResize(Qt.LeftEdge) }
+        MouseArea { visible: parent.canResize; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: 6; anchors.bottomMargin: 6; width: 6; cursorShape: Qt.SizeHorCursor; z: 201; onPressed: win.startSystemResize(Qt.RightEdge) }
+        MouseArea { visible: parent.canResize; anchors.left: parent.left; anchors.top: parent.top; width: 8; height: 8; cursorShape: Qt.SizeFDiagCursor; z: 202; onPressed: win.startSystemResize(Qt.LeftEdge | Qt.TopEdge) }
+        MouseArea { visible: parent.canResize; anchors.right: parent.right; anchors.top: parent.top; width: 8; height: 8; cursorShape: Qt.SizeBDiagCursor; z: 202; onPressed: win.startSystemResize(Qt.RightEdge | Qt.TopEdge) }
+        MouseArea { visible: parent.canResize; anchors.left: parent.left; anchors.bottom: parent.bottom; width: 8; height: 8; cursorShape: Qt.SizeBDiagCursor; z: 202; onPressed: win.startSystemResize(Qt.LeftEdge | Qt.BottomEdge) }
+        MouseArea { visible: parent.canResize; anchors.right: parent.right; anchors.bottom: parent.bottom; width: 10; height: 10; cursorShape: Qt.SizeFDiagCursor; z: 202; onPressed: win.startSystemResize(Qt.RightEdge | Qt.BottomEdge) }
     }
 
     // Floating Always-on-Top Mini Player Window

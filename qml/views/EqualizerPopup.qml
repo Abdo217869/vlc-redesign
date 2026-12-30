@@ -10,8 +10,8 @@ Rectangle {
     signal closeRequested()
 
     visible: open
-    width: 560
-    height: 410
+    width: 600
+    height: 495
     radius: Theme.radiusModal
     color: Theme.bgModal
     border.width: 1
@@ -62,8 +62,9 @@ Rectangle {
 
             ComboBox {
                 id: presetCombo
-                Layout.preferredWidth: 180
+                Layout.preferredWidth: 165
                 model: vlcEngine.eqPresets
+                currentIndex: vlcEngine.eqPresetIndex
                 onActivated: (idx) => vlcEngine.applyEqPresetIndex(idx)
             }
 
@@ -181,35 +182,96 @@ Rectangle {
             }
         }
 
-        // Audio & Subtitle Sync Delay Sliders
+        // Audio Output Device, Stereo Mode, Compressor & Spatializer (Figma Audio effects)
         RowLayout {
             Layout.fillWidth: true
-            spacing: 16
+            spacing: 10
+
+            ComboBox {
+                Layout.fillWidth: true
+                model: vlcEngine.audioDevices
+                textRole: "name"
+                currentIndex: {
+                    for (var i = 0; i < vlcEngine.audioDevices.length; i++) {
+                        if (vlcEngine.audioDevices[i].active) return i
+                    }
+                    return 0
+                }
+                onActivated: (idx) => {
+                    if (idx >= 0 && idx < vlcEngine.audioDevices.length)
+                        vlcEngine.setAudioDevice(vlcEngine.audioDevices[idx].id)
+                }
+            }
+
+            ComboBox {
+                Layout.preferredWidth: 120
+                model: ["stereo", "mono", "left", "right", "reverse", "dolby"]
+                currentIndex: Math.max(0, model.indexOf(vlcEngine.audioChannelMode || "stereo"))
+                onActivated: (idx) => vlcEngine.setAudioChannelMode(model[idx])
+            }
+
+            Text { text: i18n.strings["audio_compressor"] || "Compressor"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 11 }
+            ToggleSwitch { checked: settingsMgr.values["audio_compressor"] === true; onToggled: (v) => settingsMgr.set("audio_compressor", v) }
+
+            Text { text: i18n.strings["audio_spatializer"] || "Spatializer"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 11 }
+            ToggleSwitch { checked: settingsMgr.values["audio_spatializer"] === true; onToggled: (v) => settingsMgr.set("audio_spatializer", v) }
+        }
+
+        // Audio & Subtitle Sync Delay Sliders with ±50ms buttons & Reset
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 12
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
-                Text { text: i18n.strings["audio_delay"] || "Audio Delay"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 11 }
+                spacing: 5
+                Text { text: i18n.strings["audio_delay"] || "Audio"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 11 }
+                Rectangle {
+                    width: 24; height: 22; radius: 5; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
+                    Text { anchors.centerIn: parent; text: "-"; color: Theme.textPrimary; font.pixelSize: 12 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: vlcEngine.adjustAudioDelayMs(-50) }
+                }
                 StyledSlider {
                     Layout.fillWidth: true
                     from: -2000; to: 2000
                     value: vlcEngine.audioDelayMs
                     onMoved: (v) => vlcEngine.setAudioDelayMs(Math.round(v / 50) * 50)
                 }
-                Text { text: vlcEngine.audioDelayMs + "ms"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 11; Layout.preferredWidth: 48 }
+                Rectangle {
+                    width: 24; height: 22; radius: 5; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
+                    Text { anchors.centerIn: parent; text: "+"; color: Theme.textPrimary; font.pixelSize: 12 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: vlcEngine.adjustAudioDelayMs(50) }
+                }
+                Text { text: vlcEngine.audioDelayMs + "ms"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 10; Layout.preferredWidth: 44 }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
-                Text { text: i18n.strings["subtitle_delay"] || "Sub Delay"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 11 }
+                spacing: 5
+                Text { text: i18n.strings["subtitle_delay"] || "Sub"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 11 }
+                Rectangle {
+                    width: 24; height: 22; radius: 5; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
+                    Text { anchors.centerIn: parent; text: "-"; color: Theme.textPrimary; font.pixelSize: 12 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: vlcEngine.adjustSubtitleDelayMs(-50) }
+                }
                 StyledSlider {
                     Layout.fillWidth: true
                     from: -2000; to: 2000
                     value: vlcEngine.subtitleDelayMs
                     onMoved: (v) => vlcEngine.setSubtitleDelayMs(Math.round(v / 50) * 50)
                 }
-                Text { text: vlcEngine.subtitleDelayMs + "ms"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 11; Layout.preferredWidth: 48 }
+                Rectangle {
+                    width: 24; height: 22; radius: 5; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
+                    Text { anchors.centerIn: parent; text: "+"; color: Theme.textPrimary; font.pixelSize: 12 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: vlcEngine.adjustSubtitleDelayMs(50) }
+                }
+                Text { text: vlcEngine.subtitleDelayMs + "ms"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 10; Layout.preferredWidth: 44 }
+            }
+
+            Rectangle {
+                implicitHeight: 24; implicitWidth: rstSync.implicitWidth + 14; radius: 6; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
+                Text { id: rstSync; anchors.centerIn: parent; text: i18n.strings["reset"] || "Reset"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: vlcEngine.resetTrackSync() }
             }
         }
     }

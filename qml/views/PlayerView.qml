@@ -317,13 +317,32 @@ Item {
         }
     }
 
-    // --- Video Canvas Mouse Interactions (Click play/pause, Double-click fullscreen, Wheel volume/seek, Right-click menu) ---
+    // --- Video Canvas Mouse Interactions (Click play/pause, Double-click fullscreen, 360° drag, Wheel volume/seek, Right-click menu) ---
     MouseArea {
+        id: canvasMa
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: true
-        onPositionChanged: playerView.wakeHud()
+        property real lastX: 0
+        property real lastY: 0
+        property bool dragged360: false
+        onPressed: (mouse) => {
+            lastX = mouse.x; lastY = mouse.y; dragged360 = false
+        }
+        onPositionChanged: (mouse) => {
+            playerView.wakeHud()
+            if (pressed && vlcEngine.is360Video && (mouse.buttons & Qt.LeftButton)) {
+                var dx = mouse.x - lastX
+                var dy = mouse.y - lastY
+                if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+                    dragged360 = true
+                    vlcEngine.updateViewpoint360(-dx * 0.25, -dy * 0.25, 0)
+                    lastX = mouse.x; lastY = mouse.y
+                }
+            }
+        }
         onClicked: (mouse) => {
+            if (dragged360) { dragged360 = false; return }
             playerView.speedOpen = false
             playerView.chaptersOpen = false
             playerView.sleepOpen = false
@@ -379,7 +398,7 @@ Item {
 
             StyledSlider {
                 Layout.fillWidth: true
-                from: 0.25; to: 3.0
+                from: 0.25; to: 4.0
                 value: vlcEngine.playbackRate
                 onMoved: (v) => vlcEngine.setPlaybackRate(Math.round(v * 20) / 20)
             }
@@ -390,7 +409,7 @@ Item {
                 columnSpacing: 6
                 rowSpacing: 6
                 Repeater {
-                    model: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
+                    model: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 4.0]
                     delegate: Rectangle {
                         required property real modelData
                         Layout.fillWidth: true
@@ -442,7 +461,7 @@ Item {
                         onClicked: {
                             if (vlcEngine.currentPath) {
                                 libraryMgr.addBookmark(vlcEngine.currentPath, vlcEngine.positionMs, "")
-                                vlcEngine.osdMessage("Bookmark added at " + vlcEngine.positionText)
+                                vlcEngine.osdMessage((i18n.strings["osd_bookmark_added"] || "Bookmark added at") + " " + vlcEngine.positionText)
                             }
                         }
                     }
@@ -459,6 +478,22 @@ Item {
                     id: chBmCol
                     width: parent.width
                     spacing: 6
+
+                    Text { visible: vlcEngine.titles.length > 1; text: i18n.strings["titles"] || "Titles"; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: 11; font.weight: Font.DemiBold }
+                    Repeater {
+                        model: vlcEngine.titles.length > 1 ? vlcEngine.titles : []
+                        delegate: Rectangle {
+                            required property var modelData
+                            Layout.fillWidth: true; height: 30; radius: 7
+                            color: modelData.active ? Theme.accentSoft : Theme.bgCard
+                            RowLayout {
+                                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
+                                Text { text: modelData.name; color: modelData.active ? Theme.accent : Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 12; Layout.fillWidth: true }
+                                Text { text: modelData.duration_str; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: 11 }
+                            }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: vlcEngine.setTitle(modelData.index) }
+                        }
+                    }
 
                     Text { text: i18n.strings["chapters"] || "Chapters"; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: 11; font.weight: Font.DemiBold }
                     Text { visible: vlcEngine.chapters.length === 0; text: i18n.strings["no_chapters"] || "No chapters"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 11 }

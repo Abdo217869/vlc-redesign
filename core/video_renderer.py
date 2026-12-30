@@ -4,13 +4,13 @@ import ctypes
 import threading
 from typing import Optional
 
-from PySide6.QtCore import QObject, Property, QRectF, Signal, Slot, Qt
+from PySide6.QtCore import QObject, Property, QRectF, Qt, Signal, Slot
 from PySide6.QtGui import QImage
 from PySide6.QtQuick import QQuickItem, QSGSimpleTextureNode, QSGTexture
 
 
 class VideoFrameBuffer(QObject):
-    """Thread-safe double-buffered RV32 frame store fed by libVLC callbacks."""
+    """Thread-safe double-buffered RV32 frame store fed by libVLC callbacks (single-copy)."""
 
     frameReady = Signal()
     resolutionChanged = Signal(int, int)
@@ -25,6 +25,7 @@ class VideoFrameBuffer(QObject):
         self._front_is_a = True
         self._has_frame = False
         self._dirty = False
+        self._frame_seq = 0
         self._shutting_down = False
 
     def set_shutting_down(self, flag: bool) -> None:
@@ -58,26 +59,34 @@ class VideoFrameBuffer(QObject):
             self._front_is_a = not self._front_is_a
             self._has_frame = True
             self._dirty = True
+            self._frame_seq += 1
         self.frameReady.emit()
 
     def clear(self) -> None:
         with self._lock:
             self._has_frame = False
             self._dirty = True
+            self._frame_seq += 1
         self.frameReady.emit()
 
+    @property
+    def frame_seq(self) -> int:
+        return self._frame_seq
+
     def grab_image(self) -> Optional[QImage]:
+        """Single-copy QImage creation directly from the front ctypes buffer under lock."""
         with self._lock:
             if not self._has_frame or self._width <= 0 or self._height <= 0:
                 return None
             buf = self._buf_a if self._front_is_a else self._buf_b
             if buf is None:
                 return None
-            # Copy buffer into a standalone QImage so Scene Graph owns its bytes safely
-            raw = ctypes.string_at(ctypes.addressof(buf), self._width * self._height * 4)
-            img = QImage(raw, self._width, self._height, self._width * 4, QImage.Format_RGB32)
+            # Wrap ctypes buffer via zero-copy memoryview, then perform ONE QImage.copy()
+            mv = memoryview(buf)
+            img = QImage(mv, self._width, self._height, self._width * 4, QImage.Format_RGB32)
+            out = img.copy()
             self._dirty = False
-            return img.copy()
+            return out
 
     @property
     def resolution(self) -> tuple[int, int]:
@@ -91,7 +100,6 @@ class VlcVideoSurface(QQuickItem):
     aspectRatioChanged = Signal()
     hasFrameChanged = Signal()
 
-    # Global active frame buffer bound from main.py so multiple surfaces (main + mini player) share frames
     _shared_buffer: Optional[VideoFrameBuffer] = None
 
     @classmethod
@@ -103,6 +111,8 @@ class VlcVideoSurface(QQuickItem):
         self.setFlag(QQuickItem.ItemHasContents, True)
         self._aspect_mode = "Default"
         self._has_frame = False
+        self._last_uploaded_seq = -1
+        self._last_img_size = (0, 0)
         if VlcVideoSurface._shared_buffer is not None:
             VlcVideoSurface._shared_buffer.frameReady.connect(
                 self._on_frame_ready, Qt.QueuedConnection
@@ -166,16 +176,29 @@ class VlcVideoSurface(QQuickItem):
         if buf is None or win is None:
             return None
 
-        img = buf.grab_image()
-        if img is None or img.isNull():
+        if not buf._has_frame:
+            self._last_uploaded_seq = -1
             return None
 
         node = oldNode if isinstance(oldNode, QSGSimpleTextureNode) else QSGSimpleTextureNode()
+        seq = buf.frame_seq
+
+        # Skip texture upload if no new frame arrived since last paint (only update geometry rect)
+        if seq == self._last_uploaded_seq and isinstance(oldNode, QSGSimpleTextureNode) and self._last_img_size[0] > 0:
+            node.setRect(self._compute_target_rect(self._last_img_size[0], self._last_img_size[1]))
+            return node
+
+        img = buf.grab_image()
+        if img is None or img.isNull():
+            return oldNode
+
         node.setOwnsTexture(True)
         tex = win.createTextureFromImage(img)
         if tex is None:
             return oldNode
         node.setTexture(tex)
         node.setFiltering(QSGTexture.Filtering.Linear)
+        self._last_uploaded_seq = seq
+        self._last_img_size = (img.width(), img.height())
         node.setRect(self._compute_target_rect(img.width(), img.height()))
         return node

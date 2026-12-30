@@ -193,8 +193,9 @@ Rectangle {
                 }
             }
 
-            // Contextual primary CTA button
+            // Contextual primary CTA button (respects dlna_enabled when on network tab)
             Rectangle {
+                visible: !(libView.section === "network" && settingsMgr.values["dlna_enabled"] === false)
                 implicitHeight: 34
                 implicitWidth: ctaRow.implicitWidth + 24
                 radius: Theme.radiusPill
@@ -496,8 +497,9 @@ Rectangle {
                     width: parent.width
                     spacing: 18
 
-                    // SMB Share Connector
+                    // SMB Share Connector (shown when smb_enabled is true)
                     Rectangle {
+                        visible: settingsMgr.values["smb_enabled"] !== false
                         Layout.fillWidth: true
                         height: 68; radius: Theme.radiusCard; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
                         RowLayout {
@@ -510,6 +512,7 @@ Rectangle {
                                     anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                                     verticalAlignment: TextInput.AlignVCenter
                                     color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 12; selectByMouse: true
+                                    Keys.onEscapePressed: { smbInput.focus = false; libView.escapePressed() }
                                     Text { visible: !smbInput.text; text: "\\\\NAS-SERVER\\Movies  or  smb://192.168.1.10/Media"; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
                                 }
                             }
@@ -528,7 +531,7 @@ Rectangle {
 
                     // SMB Browse Results
                     ColumnLayout {
-                        visible: networkSvc.smbItems.length > 0
+                        visible: settingsMgr.values["smb_enabled"] !== false && networkSvc.smbItems.length > 0
                         Layout.fillWidth: true; spacing: 6
                         Text { text: "SMB: " + networkSvc.currentSmbPath; color: Theme.accent; font.family: Theme.fontFamily; font.pixelSize: 13; font.weight: Font.DemiBold }
                         Repeater {
@@ -552,17 +555,65 @@ Rectangle {
                         }
                     }
 
-                    // Discovered DLNA / UPnP Devices
+                    // Discovered DLNA / UPnP Devices + Real ContentDirectory Browser
                     ColumnLayout {
+                        visible: settingsMgr.values["dlna_enabled"] !== false
                         Layout.fillWidth: true; spacing: 8
-                        Text { text: i18n.strings["local_network"] || "Local Network (DLNA / UPnP)"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.Bold }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: i18n.strings["local_network"] || "Local Network (DLNA / UPnP)"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.Bold; Layout.fillWidth: true }
+                            Rectangle {
+                                visible: networkSvc.dlnaBreadcrumbs.length > 0
+                                implicitHeight: 28; implicitWidth: backDlnaLbl.implicitWidth + 20; radius: 7; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
+                                Text { id: backDlnaLbl; anchors.centerIn: parent; text: i18n.strings["back_to_devices"] || "Back to Devices"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 11 }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: networkSvc.clearDlnaBrowser() }
+                            }
+                        }
+
+                        // DLNA Breadcrumbs
+                        Flow {
+                            visible: networkSvc.dlnaBreadcrumbs.length > 0
+                            Layout.fillWidth: true; spacing: 6
+                            Repeater {
+                                model: networkSvc.dlnaBreadcrumbs
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    height: 26; width: bcTxt.implicitWidth + 18; radius: 6; color: Theme.accentSoft
+                                    Text { id: bcTxt; anchors.centerIn: parent; text: modelData.title; color: Theme.accent; font.family: Theme.fontFamily; font.pixelSize: 11; font.weight: Font.DemiBold }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: networkSvc.browseDlna(modelData.control_url, modelData.id, modelData.title) }
+                                }
+                            }
+                        }
+
+                        // DLNA Browse Items
+                        Repeater {
+                            model: networkSvc.dlnaItems
+                            delegate: Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true; height: 42; radius: 8; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
+                                RowLayout {
+                                    anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
+                                    VectorIcon { width: 15; height: 15; name: modelData.is_dir ? "folder" : (modelData.media_type === "audio" ? "music" : "video"); color: Theme.accent }
+                                    Text { Layout.fillWidth: true; text: modelData.name; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 12; elide: Text.ElideRight }
+                                    Text { visible: (modelData.duration || "").length > 0; text: modelData.duration || ""; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: 11 }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (modelData.is_dir) networkSvc.browseDlna(modelData.control_url, modelData.id, modelData.name)
+                                        else if (modelData.url) libView.playMedia(modelData.url)
+                                    }
+                                }
+                            }
+                        }
+
                         Text {
-                            visible: networkSvc.discoveredDevices.length === 0
-                            text: networkSvc.isScanning ? "Scanning LAN for DLNA/UPnP media servers..." : (i18n.strings["no_devices_found"] || "No DLNA devices found yet.")
+                            visible: networkSvc.discoveredDevices.length === 0 && networkSvc.dlnaBreadcrumbs.length === 0
+                            text: networkSvc.isScanning ? (i18n.strings["scanning_lan"] || "Scanning LAN...") : (i18n.strings["no_devices_found"] || "No DLNA devices found yet.")
                             color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 12
                         }
                         Repeater {
-                            model: networkSvc.discoveredDevices
+                            model: networkSvc.dlnaBreadcrumbs.length === 0 ? networkSvc.discoveredDevices : []
                             delegate: Rectangle {
                                 required property var modelData
                                 Layout.fillWidth: true; height: 52; radius: 10; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
@@ -575,7 +626,38 @@ Rectangle {
                                         Text { text: modelData.protocol + " • " + modelData.ip + " • " + modelData.manufacturer; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: 11 }
                                     }
                                 }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: libView.playMedia(modelData.url || "") }
+                                MouseArea {
+                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: networkSvc.browseDlna(modelData.control_url || "", "0", modelData.name)
+                                }
+                            }
+                        }
+                    }
+
+                    // Internet Radio (Icecast via real libVLC MediaDiscoverer)
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 8
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: i18n.strings["internet_radio"] || "Internet Radio (Icecast)"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.Bold; Layout.fillWidth: true }
+                            Rectangle {
+                                implicitHeight: 28; implicitWidth: radBtn.implicitWidth + 20; radius: 7; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
+                                Text { id: radBtn; anchors.centerIn: parent; text: i18n.strings["load_radio"] || "Load Icecast Radio"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 11; font.weight: Font.Medium }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: networkSvc.discoverIcecastRadio() }
+                            }
+                        }
+                        Repeater {
+                            model: networkSvc.radioItems
+                            delegate: Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true; height: 42; radius: 8; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
+                                RowLayout {
+                                    anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
+                                    VectorIcon { width: 15; height: 15; name: "music"; color: Theme.accent }
+                                    Text { Layout.fillWidth: true; text: modelData.title; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 12; elide: Text.ElideRight }
+                                    Text { text: modelData.genre || ""; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: 11 }
+                                }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: libView.playMedia(modelData.url) }
                             }
                         }
                     }
@@ -617,10 +699,10 @@ Rectangle {
                     Rectangle {
                         visible: libraryMgr.playlists.length === 0
                         Layout.fillWidth: true; height: 150; radius: Theme.radiusCard; color: Theme.bgCard; border.width: 1; border.color: Theme.divider
-                        ColumnLayout {
+                        Column {
                             anchors.centerIn: parent; spacing: 6
-                            Text { Layout.alignment: Qt.AlignHCenter; text: i18n.strings["new_playlist"] || "Create your first playlist"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.DemiBold }
-                            Text { Layout.alignment: Qt.AlignHCenter; text: "Group movies, episodes, or music tracks together."; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: i18n.strings["create_first_playlist"] || "Create your first playlist"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 15; font.weight: Font.DemiBold }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: i18n.strings["group_media_hint"] || "Group movies, episodes, or music tracks together."; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
                         }
                     }
 
@@ -674,6 +756,14 @@ Rectangle {
                                             tooltipText: i18n.strings["add_subtitles_batch"] || "Add Subtitles"
                                             onClicked: libView.openSubtitlesBatchClicked()
                                         }
+                                        IconButton {
+                                            iconName: "folder"; iconSize: 14; implicitWidth: 30; implicitHeight: 30
+                                            tooltipText: i18n.strings["export_playlist"] || "Export Playlist"
+                                            onClicked: {
+                                                var target = dialogHelper.pickSavePlaylistFile((modelData.name || "playlist") + ".m3u8")
+                                                if (target) libraryMgr.exportPlaylist(modelData.id, target)
+                                            }
+                                        }
                                     }
                                 }
                                 MouseArea { id: plCardMa; anchors.fill: parent; hoverEnabled: true; z: -1 }
@@ -690,7 +780,7 @@ Rectangle {
 
                     Text {
                         visible: libraryMgr.recents.length === 0
-                        text: "No playback history yet."
+                        text: i18n.strings["no_history_yet"] || "No playback history yet."
                         color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 13
                     }
 

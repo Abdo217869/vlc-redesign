@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QFont, QFontDatabase, QIcon
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType
 from PySide6.QtWidgets import QApplication
 
@@ -18,6 +20,9 @@ from core.subtitles_service import SubtitlesService
 from core.thumbnail_provider import FramePreviewExtractor, SeekPreviewProvider
 from core.video_renderer import VideoFrameBuffer, VlcVideoSurface
 from core.vlc_engine import VlcEngine, vlc as vlc_module
+
+
+IPC_SERVER_NAME = "vlc-redesign-single-instance-v1"
 
 
 def get_app_root() -> Path:
@@ -33,6 +38,19 @@ def get_data_dir() -> Path:
     return Path.home() / ".vlc-redesign"
 
 
+def _try_forward_to_running_instance(arg_paths: list[str]) -> bool:
+    sock = QLocalSocket()
+    sock.connectToServer(IPC_SERVER_NAME)
+    if not sock.waitForConnected(250):
+        return False
+    payload = json.dumps({"paths": arg_paths}, ensure_ascii=False).encode("utf-8")
+    sock.write(payload)
+    sock.flush()
+    sock.waitForBytesWritten(500)
+    sock.disconnectFromServer()
+    return True
+
+
 def main() -> int:
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
     QApplication.setHighDpiScaleFactorRoundingPolicy(
@@ -42,11 +60,12 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("VLC Media Player")
     app.setOrganizationName("VLC Redesign")
-    app.setFont(QFont("Inter", 10))
 
     app_root = get_app_root()
     for _font in sorted((app_root / "assets" / "fonts").glob("Inter-*.otf")):
         QFontDatabase.addApplicationFont(str(_font))
+    app.setFont(QFont("Inter", 10))
+
     data_dir = get_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
 
@@ -56,6 +75,17 @@ def main() -> int:
 
     # Core services
     settings_mgr = SettingsManager(data_dir)
+    arg_paths = [a for a in sys.argv[1:] if a and not a.startswith("-")]
+
+    # Single-instance enforcement via QLocalServer / QLocalSocket
+    local_server: QLocalServer | None = None
+    if settings_mgr.get("single_instance") is not False:
+        if _try_forward_to_running_instance(arg_paths):
+            return 0
+        QLocalServer.removeServer(IPC_SERVER_NAME)
+        local_server = QLocalServer(app)
+        local_server.listen(IPC_SERVER_NAME)
+
     i18n_mgr = I18nManager(str(settings_mgr.get("language") or "en"))
     settings_mgr.languageRequested.connect(i18n_mgr.setLanguage)
 
@@ -65,7 +95,9 @@ def main() -> int:
 
     preview_provider = SeekPreviewProvider(data_dir / "previews")
     preview_extractor = FramePreviewExtractor(vlc_module, preview_provider, data_dir / "thumbs")
-    vlc_engine = VlcEngine(settings_mgr, library_mgr, frame_buffer, preview_extractor)
+    library_mgr.set_thumbnail_callback(preview_extractor.queue_library_thumbnail)
+    preview_extractor.thumbnailSaved.connect(library_mgr.saveThumbForMedia)
+    vlc_engine = VlcEngine(settings_mgr, library_mgr, frame_buffer, preview_extractor, i18n=i18n_mgr)
     subtitles_svc = SubtitlesService(data_dir)
     network_svc = NetworkService()
     dialog_helper = DialogHelper()
@@ -74,7 +106,7 @@ def main() -> int:
     app._services = [
         settings_mgr, i18n_mgr, library_mgr, frame_buffer,
         preview_provider, preview_extractor, vlc_engine,
-        subtitles_svc, network_svc, dialog_helper,
+        subtitles_svc, network_svc, dialog_helper, local_server,
     ]
 
     # Register custom Scene Graph video item
@@ -100,13 +132,38 @@ def main() -> int:
         sys.stderr.write("Failed to load QML root window.\n")
         return 1
 
+    root_win = engine.rootObjects()[0]
+
+    # Handle incoming files from secondary instances
+    if local_server is not None:
+        def _on_new_ipc_connection() -> None:
+            while local_server.hasPendingConnections():
+                conn = local_server.nextPendingConnection()
+                if conn is None:
+                    continue
+                if conn.waitForReadyRead(500):
+                    raw = bytes(conn.readAll()).decode("utf-8", errors="ignore")
+                    try:
+                        data = json.loads(raw)
+                        paths = data.get("paths") or []
+                        if len(paths) == 1:
+                            vlc_engine.openMedia(paths[0])
+                        elif len(paths) > 1:
+                            vlc_engine.playList(paths, 0)
+                        root_win.showNormal()
+                        root_win.raise_()
+                        root_win.requestActivate()
+                    except Exception:
+                        pass
+                conn.deleteLater()
+
+        local_server.newConnection.connect(_on_new_ipc_connection)
+
     # Open media passed via CLI (e.g. Open With / drag onto exe)
-    if len(sys.argv) > 1:
-        arg_paths = [a for a in sys.argv[1:] if a and not a.startswith("-")]
-        if len(arg_paths) == 1:
-            vlc_engine.openMedia(arg_paths[0])
-        elif len(arg_paths) > 1:
-            vlc_engine.playList(arg_paths, 0)
+    if len(arg_paths) == 1:
+        vlc_engine.openMedia(arg_paths[0])
+    elif len(arg_paths) > 1:
+        vlc_engine.playList(arg_paths, 0)
 
     app.aboutToQuit.connect(vlc_engine.shutdown)
     return app.exec()

@@ -174,6 +174,22 @@ Rectangle {
                     }
                 }
 
+                // Subtitle timeline marks on seekbar (Figma: "Show Subtitle Timeline on Seekbar")
+                Repeater {
+                    model: (settingsMgr.values["show_sub_timeline"] !== false && vlcEngine.durationMs > 0) ? vlcEngine.subtitleCues : []
+                    delegate: Rectangle {
+                        required property var modelData
+                        x: seekBg.width * (modelData.start_ms / Math.max(1, vlcEngine.durationMs))
+                        width: Math.max(2, seekBg.width * ((modelData.end_ms - modelData.start_ms) / Math.max(1, vlcEngine.durationMs)))
+                        height: 2
+                        anchors.bottom: parent.top
+                        anchors.bottomMargin: 2
+                        radius: 1
+                        color: "#FFFFFF"
+                        opacity: 0.45
+                    }
+                }
+
                 // Bookmark pins
                 Repeater {
                     model: hud.currentBookmarks
@@ -274,7 +290,7 @@ Rectangle {
                         font.weight: Font.Medium
                     }
 
-                    // Recording badge
+                    // Recording badge with live elapsed timer
                     Rectangle {
                         visible: vlcEngine.isRecording && (settingsMgr.values["show_rec_indicator"] !== false)
                         radius: Theme.radiusPill
@@ -284,7 +300,7 @@ Rectangle {
                         Text {
                             id: recLbl
                             anchors.centerIn: parent
-                            text: "● " + (i18n.strings["recording_active"] || "REC")
+                            text: "● " + (i18n.strings["recording_active"] || "REC") + " " + vlcEngine.recordingElapsedText
                             color: "#FFFFFF"
                             font.family: Theme.fontFamily
                             font.pixelSize: 10

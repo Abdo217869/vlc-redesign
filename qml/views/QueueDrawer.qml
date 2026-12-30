@@ -79,6 +79,30 @@ Rectangle {
             }
 
             Rectangle {
+                implicitWidth: expLbl.implicitWidth + 18
+                height: 28; radius: 7
+                color: expMa.containsMouse ? Theme.bgCardHover : Theme.bgCard
+                border.width: 1; border.color: Theme.divider
+                Text {
+                    id: expLbl
+                    anchors.centerIn: parent
+                    text: i18n.strings["export_playlist"] || "Export"
+                    color: Theme.textPrimary
+                    font.family: Theme.fontFamily; font.pixelSize: 11; font.weight: Font.Medium
+                }
+                MouseArea {
+                    id: expMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        var paths = vlcEngine.queue.map(function(q) { return q.path })
+                        if (paths.length > 0) {
+                            var target = dialogHelper.pickSavePlaylistFile("vlc-queue.m3u8")
+                            if (target) libraryMgr.exportPathsList(paths, target, "VLC Queue")
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
                 implicitWidth: clrLbl.implicitWidth + 20
                 height: 28; radius: 7
                 color: clrMa.containsMouse ? Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.2) : Theme.bgCard

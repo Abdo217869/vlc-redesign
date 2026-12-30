@@ -81,6 +81,17 @@ def _default_media_folders() -> list[str]:
     return [str(p) for p in candidates if p.exists()]
 
 
+INSTANCE_LEVEL_KEYS = {
+    "sub_font_size", "sub_color", "sub_bg_opacity", "sub_autoload",
+    "sub_preferred_lang", "audio_preferred_lang", "sub_encoding", "sub_margin",
+    "audio_output", "normalize_audio", "audio_time_stretch",
+    "audio_compressor", "audio_spatializer",
+    "http_proxy", "hw_decode", "decode_threads",
+    "file_caching_ms", "network_caching_ms",
+    "video_transform", "video_sharpen",
+}
+
+
 def _default_profile_settings() -> dict[str, Any]:
     home = Path.home()
     return {
@@ -88,8 +99,12 @@ def _default_profile_settings() -> dict[str, Any]:
         "language": "en",
         "startup_view": "player",  # player | home | videos | music
         "single_instance": True,
-        "check_updates": True,
         "onboarding_completed": False,
+        "always_on_top": False,
+        "window_x": -1,
+        "window_y": -1,
+        "window_w": 1366,
+        "window_h": 820,
 
         # Interface
         "theme_mode": "dark",  # dark | light | system
@@ -100,6 +115,7 @@ def _default_profile_settings() -> dict[str, Any]:
         "autohide_seconds": 3,
         "show_audio_meter": True,
         "show_seek_preview": True,
+        "show_sub_timeline": True,
 
         # Privacy
         "save_history": True,
@@ -122,15 +138,28 @@ def _default_profile_settings() -> dict[str, Any]:
         # Video
         "default_aspect_ratio": "Default",
         "deinterlace_mode": "auto",  # off | auto | on
+        "deinterlace_filter": "yadif",  # yadif | blend | bob | linear | x
         "video_brightness": 1.0,
         "video_contrast": 1.0,
         "video_saturation": 1.0,
+        "video_hue": 0.0,
+        "video_gamma": 1.0,
+        "video_crop": "Default",
+        "video_scale": 0.0,
+        "video_transform": "none",  # none | 90 | 180 | 270 | hflip | vflip
+        "video_sharpen": False,
         "snapshot_folder": str(home / "Pictures" / "VLC Snapshots"),
         "snapshot_format": "png",
 
         # Audio
         "allow_volume_boost": True,
         "audio_output": "auto",
+        "audio_device_id": "",
+        "audio_channel_mode": "stereo",  # stereo | mono | left | right | reverse
+        "audio_preferred_lang": "en",
+        "audio_time_stretch": True,
+        "audio_compressor": False,
+        "audio_spatializer": False,
         "normalize_audio": False,
         "eq_enabled": False,
         "eq_preset": "Flat",
@@ -144,6 +173,8 @@ def _default_profile_settings() -> dict[str, Any]:
         "sub_color": "#FFFFFF",
         "sub_bg_opacity": 0.55,
         "sub_preferred_lang": "en",
+        "sub_encoding": "auto",
+        "sub_margin": 0,
         "opensubtitles_api_key": "",
 
         # Library
@@ -160,7 +191,6 @@ def _default_profile_settings() -> dict[str, Any]:
         "hw_decode": True,
         "decode_threads": 0,
         "file_caching_ms": 300,
-        "render_fps": 60,
 
         # Recording
         "record_folder": str(home / "Videos" / "VLC Recordings"),
@@ -173,7 +203,6 @@ def _default_profile_settings() -> dict[str, Any]:
             "dlna": True,
             "smb": True,
             "visualizer": True,
-            "discord_rpc": False,
             "auto_resume": True,
         },
     }
@@ -202,6 +231,7 @@ class SettingsManager(QObject):
     shortcutsChanged = Signal()
     profilesChanged = Signal()
     languageRequested = Signal(str)
+    instanceOptionChanged = Signal(str)
 
     def __init__(self, data_dir: Path, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -381,6 +411,10 @@ class SettingsManager(QObject):
             self._secret_set(str(value or ""))
         else:
             self._active[key] = value
+            # Keep extension toggles synchronized
+            ext_sync = {"dlna_enabled": "dlna", "smb_enabled": "smb", "remember_position": "auto_resume"}
+            if key in ext_sync:
+                self._active.setdefault("extensions", {})[ext_sync[key]] = bool(value)
         self._save()
         self.settingsChanged.emit()
         if key == "theme_mode":
@@ -391,6 +425,8 @@ class SettingsManager(QObject):
             self.toolbarChanged.emit()
         elif key == "language":
             self.languageRequested.emit(str(value))
+        elif key in INSTANCE_LEVEL_KEYS:
+            self.instanceOptionChanged.emit(key)
 
     @Slot(str, str)
     def setAccent(self, accent_id: str, hex_color: str) -> None:

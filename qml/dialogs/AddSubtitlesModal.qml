@@ -167,7 +167,7 @@ Rectangle {
                     }
                     Rectangle {
                         implicitHeight: 36; implicitWidth: mpLbl.implicitWidth + 24; radius: 9; color: Theme.bgCard; border.width: 1; border.color: Theme.dividerBright
-                        Text { id: mpLbl; anchors.centerIn: parent; text: "Match Current Queue (" + vlcEngine.queue.length + ")"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                        Text { id: mpLbl; anchors.centerIn: parent; text: (i18n.strings["match_current_queue"] || "Match Current Queue") + " (" + vlcEngine.queue.length + ")"; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 12 }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -210,7 +210,7 @@ Rectangle {
                         Text { id: osBtn; anchors.centerIn: parent; text: subtitlesSvc.isBusy ? "..." : (i18n.strings["sub_search_btn"] || "Search"); color: "#FFFFFF"; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.DemiBold }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: subtitlesSvc.searchOpenSubtitles(osQuery.text, osLang.currentText, settingsMgr.values["opensubtitles_api_key"] || "")
+                            onClicked: subtitlesSvc.searchOpenSubtitles(osQuery.text, osLang.currentText, settingsMgr.values["opensubtitles_api_key"] || "", vlcEngine.currentPath)
                         }
                     }
                 }
