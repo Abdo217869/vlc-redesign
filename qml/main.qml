@@ -274,6 +274,7 @@ ApplicationWindow {
         // ==================== OVERLAY DRAWERS & POPUPS ====================
         QueueDrawer {
             id: queueDrawer
+            objectName: "queueDrawer"
             anchors.top: topBar.bottom
             anchors.bottom: parent.bottom
             anchors.right: parent.right
@@ -290,6 +291,7 @@ ApplicationWindow {
 
         EqualizerPopup {
             id: equalizerPopup
+            objectName: "equalizerPopup"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 108
@@ -299,12 +301,14 @@ ApplicationWindow {
 
         CustomizeToolbarOverlay {
             id: customizeOverlay
+            objectName: "customizeOverlay"
             onCloseRequested: customizeOverlay.open = false
         }
 
         // ==================== ALL FIGMA MODALS ====================
         SettingsModal {
             id: settingsModal
+            objectName: "settingsModal"
             onCloseRequested: { settingsModal.open = false; rootArea.forceActiveFocus() }
             onOpenOnboardingRequested: { onboardingModal.step = 0; onboardingModal.open = true }
             onOpenShortcutsRequested: shortcutsModal.open = true
@@ -313,21 +317,25 @@ ApplicationWindow {
 
         OnboardingModal {
             id: onboardingModal
+            objectName: "onboardingModal"
             onCompleted: { onboardingModal.open = false; rootArea.forceActiveFocus() }
         }
 
         ProfilesModal {
             id: profilesModal
+            objectName: "profilesModal"
             onCloseRequested: { profilesModal.open = false; rootArea.forceActiveFocus() }
         }
 
         NewPlaylistModal {
             id: newPlaylistModal
+            objectName: "newPlaylistModal"
             onCloseRequested: { newPlaylistModal.open = false; rootArea.forceActiveFocus() }
         }
 
         OpenNetworkModal {
             id: openNetworkModal
+            objectName: "openNetworkModal"
             onCloseRequested: { openNetworkModal.open = false; rootArea.forceActiveFocus() }
             onPlayStreamRequested: (url) => {
                 vlcEngine.openMedia(url)
@@ -337,11 +345,13 @@ ApplicationWindow {
 
         ShortcutsModal {
             id: shortcutsModal
+            objectName: "shortcutsModal"
             onCloseRequested: { shortcutsModal.open = false; rootArea.forceActiveFocus() }
         }
 
         AddSubtitlesModal {
             id: addSubtitlesModal
+            objectName: "addSubtitlesModal"
             onCloseRequested: { addSubtitlesModal.open = false; rootArea.forceActiveFocus() }
         }
 
