@@ -89,7 +89,7 @@ Window {
                     iconSize: 13; implicitWidth: 26; implicitHeight: 26
                     iconColor: "#FFFFFF"
                     dangerHover: true
-                    onClicked: miniWin.visible = false
+                    onClicked: miniWin.restoreMainRequested()
                 }
             }
         }

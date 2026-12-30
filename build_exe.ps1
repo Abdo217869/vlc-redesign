@@ -1,6 +1,6 @@
 # Build standalone Windows executable for VLC Redesign (Qt6 QML + libVLC)
 $ErrorActionPreference = "Stop"
-cd "G:\THE BEST MEDIA PLAYER"
+Set-Location $PSScriptRoot
 
 .\.venv\Scripts\python.exe -m pip install pyinstaller
 
@@ -10,8 +10,9 @@ cd "G:\THE BEST MEDIA PLAYER"
     --name "VLC-Redesign" `
     --add-data "qml;qml" `
     --add-data "assets;assets" `
+    --hidden-import "keyring" `
     --hidden-import "vlc" `
     --hidden-import "mutagen" `
     main.py
 
-Write-Host "Build finished! Executable at: G:\THE BEST MEDIA PLAYER\dist\VLC-Redesign\VLC-Redesign.exe"
+Write-Host "Build finished! Executable at: $PSScriptRoot\dist\VLC-Redesign\VLC-Redesign.exe"

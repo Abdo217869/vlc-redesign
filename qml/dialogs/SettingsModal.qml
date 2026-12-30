@@ -657,6 +657,7 @@ Rectangle {
                                     implicitWidth: 240; height: 32; radius: 7; color: Theme.bgInput; border.width: 1; border.color: Theme.divider
                                     TextInput {
                                         anchors.fill: parent; anchors.margins: 8; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 11; selectByMouse: true
+                                        echoMode: TextInput.Password
                                         text: settingsMgr.values["opensubtitles_api_key"] || ""
                                         onEditingFinished: settingsMgr.set("opensubtitles_api_key", text)
                                     }
@@ -792,7 +793,7 @@ Rectangle {
                             visible: settingsOverlay.activeTab === "extensions"
                             Layout.fillWidth: true; spacing: 10
 
-                            Text { text: i18n.strings["set_extensions_desc"] || "Manage extensions"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
+                            Text { text: (i18n.strings["set_extensions_desc"] || "Manage extensions") + " — built-in features only; no external extension system yet."; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 12 }
 
                             Repeater {
                                 model: [

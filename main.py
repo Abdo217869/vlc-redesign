@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QFont, QIcon
+from PySide6.QtGui import QFont, QFontDatabase, QIcon
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType
 from PySide6.QtWidgets import QApplication
 
@@ -45,6 +45,8 @@ def main() -> int:
     app.setFont(QFont("Inter", 10))
 
     app_root = get_app_root()
+    for _font in sorted((app_root / "assets" / "fonts").glob("Inter-*.otf")):
+        QFontDatabase.addApplicationFont(str(_font))
     data_dir = get_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
 

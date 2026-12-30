@@ -23,10 +23,9 @@ Rectangle {
         if (dangerHover && ma.containsMouse) return Theme.danger
         if (ma.pressed) return Qt.rgba(Theme.hudFg.r, Theme.hudFg.g, Theme.hudFg.b, 0.18)
         if (ma.containsMouse) return Qt.rgba(Theme.hudFg.r, Theme.hudFg.g, Theme.hudFg.b, 0.11)
-        if (active) return Theme.accentSoft
         return "transparent"
     }
-    border.width: active && !accentFill ? 1 : 0
+    border.width: 0
     border.color: Theme.accentBorder
 
     Behavior on color { ColorAnimation { duration: 120 } }

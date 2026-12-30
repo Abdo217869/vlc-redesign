@@ -4,7 +4,7 @@ Item {
     id: root
     property string name: "play"
     property color color: "#F5F5F7"
-    property real strokeWidth: 1.9
+    property real strokeWidth: 2.2
     property bool filled: false
 
     implicitWidth: 18
@@ -117,8 +117,8 @@ Item {
 
     Image {
         anchors.fill: parent
-        sourceSize.width: 48
-        sourceSize.height: 48
+        sourceSize.width: 96
+        sourceSize.height: 96
         smooth: true
         mipmap: true
         fillMode: Image.PreserveAspectFit

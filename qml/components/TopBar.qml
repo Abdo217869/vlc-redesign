@@ -16,7 +16,7 @@ Rectangle {
     signal openMiniPlayerClicked()
     signal openSettingsClicked()
 
-    height: 50
+    height: 44
     color: floatingOverVideo ? Theme.hudBg : Theme.bgSidebar
     border.width: floatingOverVideo ? 0 : 1
     border.color: Theme.divider
@@ -110,8 +110,9 @@ Rectangle {
 
         Item { Layout.fillWidth: true }
 
-        // Center Pill Navigation (Figma centered "Videos" / mode pill)
+        // Center Pill (Figma Player: single centered "Videos" pill)
         Rectangle {
+            visible: topBar.floatingOverVideo
             radius: Theme.radiusPill
             color: Theme.isDark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.06)
             border.width: 1
@@ -126,19 +127,11 @@ Rectangle {
                 spacing: 2
 
                 Repeater {
-                    model: [
-                        { id: "player",    key: "nav_player",    icon: "play" },
-                        { id: "home",      key: "nav_home",      icon: "home" },
-                        { id: "videos",    key: "nav_videos",    icon: "video" },
-                        { id: "music",     key: "nav_music",     icon: "music" },
-                        { id: "network",   key: "nav_network",   icon: "network" },
-                        { id: "playlists", key: "nav_playlists", icon: "playlist" },
-                        { id: "recents",   key: "nav_recents",   icon: "history" }
-                    ]
+                    model: [ { id: "videos", key: "nav_videos", icon: "video" } ]
 
                     delegate: Rectangle {
                         required property var modelData
-                        property bool isActive: topBar.activeTab === modelData.id
+                        property bool isActive: false
                         height: 26
                         width: tabContent.implicitWidth + 20
                         radius: Theme.radiusPill
@@ -185,6 +178,7 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
 
             IconButton {
+                visible: !topBar.floatingOverVideo
                 iconName: "folder"
                 iconSize: 15
                 implicitWidth: 30; implicitHeight: 30
@@ -193,6 +187,7 @@ Rectangle {
             }
 
             IconButton {
+                visible: !topBar.floatingOverVideo
                 iconName: "network"
                 iconSize: 15
                 implicitWidth: 30; implicitHeight: 30
@@ -201,6 +196,7 @@ Rectangle {
             }
 
             IconButton {
+                visible: !topBar.floatingOverVideo
                 iconName: "mini_player"
                 iconSize: 15
                 implicitWidth: 30; implicitHeight: 30
@@ -210,6 +206,7 @@ Rectangle {
 
             // Profile avatar pill
             Rectangle {
+                visible: !topBar.floatingOverVideo
                 implicitHeight: 28
                 implicitWidth: profRow.implicitWidth + 14
                 radius: Theme.radiusPill
@@ -252,6 +249,7 @@ Rectangle {
             }
 
             IconButton {
+                visible: !topBar.floatingOverVideo
                 iconName: "settings"
                 iconSize: 15
                 implicitWidth: 30; implicitHeight: 30
@@ -260,6 +258,7 @@ Rectangle {
             }
 
             Rectangle {
+                visible: !topBar.floatingOverVideo
                 width: 1; height: 16
                 color: Theme.dividerBright
                 Layout.leftMargin: 4

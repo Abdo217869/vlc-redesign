@@ -1,0 +1,12 @@
+VLC Redesign — attribution and licenses
+
+UI/UX design: "VLC Redesign" by Juxtopposed
+https://www.figma.com/community/file/1691465999134370980/vlc-redesign
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Media engine: VideoLAN libVLC, licensed under LGPL v2.1 or later.
+Qt 6 / PySide6: LGPL v3 (see Qt licensing).
+Inter font: SIL Open Font License 1.1 (assets/fonts/LICENSE-Inter.txt).
+
+Project code: no license declared yet by the project owner.

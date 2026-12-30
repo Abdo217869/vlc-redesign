@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import ".."
+import QtQuick.Effects
 
 Rectangle {
     id: hud
@@ -24,11 +25,18 @@ Rectangle {
     signal openSettings()
     signal addBookmarkClicked()
 
-    radius: Theme.radiusModal
+    radius: 18
     color: Theme.hudBg
     border.width: 1
     border.color: Theme.hudBorder
-    implicitHeight: 96
+    implicitHeight: 78
+    layer.enabled: true
+    layer.effect: MultiEffect {
+        shadowEnabled: true
+        shadowColor: Qt.rgba(0, 0, 0, 0.45)
+        shadowBlur: 0.9
+        shadowVerticalOffset: 8
+    }
 
     // Preview timestamp state
     property bool seekHovered: false
@@ -44,13 +52,13 @@ Rectangle {
     }
 
     function formatMs(ms) {
-        if (!ms || ms < 0) return "00:00"
+        if (!ms || ms < 0) return "00:00:00"
         var sec = Math.floor(ms / 1000)
         var h = Math.floor(sec / 3600)
         var m = Math.floor((sec % 3600) / 60)
         var s = sec % 60
         function pad(n) { return n < 10 ? "0" + n : "" + n }
-        return h > 0 ? pad(h) + ":" + pad(m) + ":" + pad(s) : pad(m) + ":" + pad(s)
+        return pad(h) + ":" + pad(m) + ":" + pad(s)
     }
 
     // Frame Preview Tooltip floating above seekbar
@@ -173,13 +181,13 @@ Rectangle {
 
             // Seek Thumb
             Rectangle {
-                width: seekMa.containsMouse || seekMa.pressed ? 14 : 10
-                height: width
-                radius: width / 2
+                width: seekMa.containsMouse || seekMa.pressed ? 34 : 28
+                height: seekMa.containsMouse || seekMa.pressed ? 20 : 16
+                radius: 5
                 anchors.verticalCenter: parent.verticalCenter
                 x: Math.max(0, Math.min(parent.width - width, parent.width * vlcEngine.progress - width / 2))
                 color: "#FFFFFF"
-                border.width: 2.5
+                border.width: 2
                 border.color: Theme.accent
                 visible: vlcEngine.hasMedia
                 Behavior on width { NumberAnimation { duration: 100 } }
@@ -225,12 +233,6 @@ Rectangle {
                 onClicked: vlcEngine.togglePlayPause()
             }
 
-            IconButton {
-                iconName: "prev"
-                iconSize: 16
-                tooltipText: i18n.strings["previous"] || "Previous"
-                onClicked: vlcEngine.previousTrack()
-            }
 
             IconButton {
                 iconName: "skip_back"
@@ -246,12 +248,6 @@ Rectangle {
                 onClicked: vlcEngine.skipSeconds(settingsMgr.values["seek_step_seconds"] || 10)
             }
 
-            IconButton {
-                iconName: "next"
-                iconSize: 16
-                tooltipText: i18n.strings["next"] || "Next"
-                onClicked: vlcEngine.nextTrack()
-            }
 
             // Time Readout: 00:02:10 / 00:25:40
             ColumnLayout {
@@ -327,15 +323,6 @@ Rectangle {
                     }
                 }
 
-                Text {
-                    visible: vlcEngine.hasMedia
-                    text: vlcEngine.currentTitle
-                    color: Theme.hudMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 11
-                    elide: Text.ElideRight
-                    Layout.maximumWidth: 220
-                }
             }
 
             Item { Layout.fillWidth: true }
@@ -393,7 +380,7 @@ Rectangle {
                                         GradientStop { position: 0.0; color: "#28CD41" }
                                         GradientStop { position: 0.65; color: "#A4E626" }
                                         GradientStop { position: 0.88; color: "#F5C518" }
-                                        GradientStop { position: 1.0; color: "#FF6B00" }
+                                        GradientStop { position: 1.0; color: "#F5C518" }
                                     }
                                     Behavior on width { NumberAnimation { duration: 45 } }
                                 }
@@ -402,14 +389,6 @@ Rectangle {
                     }
                 }
 
-                Text {
-                    text: (vlcEngine.muted ? 0 : vlcEngine.volume) + "%"
-                    color: vlcEngine.volume > 100 ? Theme.warning : Theme.hudMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 10
-                    font.weight: Font.Medium
-                    Layout.preferredWidth: 30
-                }
             }
 
             Rectangle {

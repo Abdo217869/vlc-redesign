@@ -38,6 +38,14 @@ def format_duration_ms(ms: int) -> str:
     return f"{m:02d}:{s:02d}"
 
 
+def format_hms_ms(ms: int) -> str:
+    """Figma HUD time: always HH:MM:SS (00:02:10)."""
+    total_sec = max(0, int((ms or 0) // 1000))
+    h, rem = divmod(total_sec, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
 class LibraryManager(QObject):
     libraryChanged = Signal()
     playlistsChanged = Signal()

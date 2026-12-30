@@ -16,12 +16,67 @@ Rectangle {
     signal openNetworkClicked()
     signal newPlaylistClicked()
     signal openSubtitlesBatchClicked()
+    signal sectionSelected(string section)
 
     color: Theme.bgMain
 
-    ColumnLayout {
+    RowLayout {
         anchors.fill: parent
-        anchors.margins: 22
+        spacing: 0
+
+        // --- Figma library sidebar: 200px, 47px rows ---
+        Rectangle {
+            Layout.preferredWidth: 200
+            Layout.fillHeight: true
+            color: Theme.bgSidebar
+            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.divider }
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.topMargin: 14
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                spacing: 2
+                Repeater {
+                    model: [
+                        { id: "player",    key: "nav_player",    icon: "play" },
+                        { id: "home",      key: "nav_home",      icon: "home" },
+                        { id: "videos",    key: "nav_videos",    icon: "video" },
+                        { id: "music",     key: "nav_music",     icon: "music" },
+                        { id: "network",   key: "nav_network",   icon: "network" },
+                        { id: "playlists", key: "nav_playlists", icon: "playlist" },
+                        { id: "recents",   key: "nav_recents",   icon: "history" }
+                    ]
+                    delegate: Rectangle {
+                        required property var modelData
+                        property bool sel: libView.section === modelData.id
+                        Layout.fillWidth: true
+                        height: 47
+                        radius: 10
+                        color: sel ? Theme.accentSoft : (sbMa.containsMouse ? Qt.rgba(1,1,1,0.06) : "transparent")
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            spacing: 12
+                            VectorIcon { width: 17; height: 17; name: modelData.icon; color: sel ? Theme.accent : Theme.textSecondary }
+                            Text {
+                                text: i18n.strings[modelData.key] || modelData.id
+                                color: sel ? Theme.textPrimary : Theme.textSecondary
+                                font.family: Theme.fontFamily; font.pixelSize: 13
+                                font.weight: sel ? Font.DemiBold : Font.Medium
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+                        MouseArea { id: sbMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: libView.sectionSelected(modelData.id) }
+                    }
+                }
+                Item { Layout.fillHeight: true }
+            }
+        }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.margins: 22
         spacing: 16
 
         // --- Header Toolbar: Section Title, Search, Sort, View Toggle, Add Folder ---
@@ -40,7 +95,7 @@ Rectangle {
                 }
                 color: Theme.textPrimary
                 font.family: Theme.fontFamily
-                font.pixelSize: 24
+                font.pixelSize: 20
                 font.weight: Font.Bold
             }
 
@@ -518,6 +573,7 @@ Rectangle {
                                         Text { text: modelData.protocol + " • " + modelData.ip + " • " + modelData.manufacturer; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: 11 }
                                     }
                                 }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: libView.playMedia(modelData.url || "") }
                             }
                         }
                     }
@@ -652,5 +708,6 @@ Rectangle {
                 }
             }
         }
+    }
     }
 }
