@@ -89,30 +89,56 @@ ApplicationWindow {
         switch (action) {
         case "play_pause": vlcEngine.togglePlayPause(); break
         case "stop": vlcEngine.stop(); break
+        case "next_frame": vlcEngine.nextFrame(); break
         case "fullscreen": win.toggleFullscreenMode(); break
         case "mute": vlcEngine.toggleMute(); break
-        case "vol_up": vlcEngine.setVolume(vlcEngine.volume + 5); break
-        case "vol_down": vlcEngine.setVolume(vlcEngine.volume - 5); break
+        case "vol_up":
+        case "vol_up_ctrl": vlcEngine.setVolume(vlcEngine.volume + 5); break
+        case "vol_down":
+        case "vol_down_ctrl": vlcEngine.setVolume(vlcEngine.volume - 5); break
         case "seek_back": vlcEngine.skipSeconds(-(settingsMgr.values["seek_step_seconds"] || 10)); break
         case "seek_forward": vlcEngine.skipSeconds(settingsMgr.values["seek_step_seconds"] || 10); break
+        case "jump_short_back": vlcEngine.skipSeconds(-3); break
+        case "jump_short_fwd": vlcEngine.skipSeconds(3); break
+        case "jump_med_back": vlcEngine.skipSeconds(-10); break
+        case "jump_med_fwd": vlcEngine.skipSeconds(10); break
+        case "jump_long_back": vlcEngine.skipSeconds(-60); break
+        case "jump_long_fwd": vlcEngine.skipSeconds(60); break
+        case "jump_time": jumpTimeModal.open = true; break
+        case "show_time": vlcEngine.showTimeOsd(); break
         case "next_track": vlcEngine.nextTrack(); break
         case "prev_track": vlcEngine.previousTrack(); break
         case "speed_up": vlcEngine.adjustPlaybackRate(0.25); break
         case "speed_down": vlcEngine.adjustPlaybackRate(-0.25); break
+        case "speed_fine_up": vlcEngine.adjustPlaybackRate(0.1); break
+        case "speed_fine_down": vlcEngine.adjustPlaybackRate(-0.1); break
         case "speed_reset": vlcEngine.setPlaybackRate(1.0); break
-        case "subtitles_cycle": vlcEngine.cycleSubtitleTrack(); break
+        case "subtitles_cycle": vlcEngine.cycleSubtitleTrack(1); break
+        case "subtitles_prev": vlcEngine.cycleSubtitleTrack(-1); break
         case "audio_cycle": vlcEngine.cycleAudioTrack(); break
+        case "aspect_cycle": vlcEngine.cycleAspectRatio(); break
+        case "crop_cycle": vlcEngine.cycleCrop(); break
+        case "zoom_cycle": vlcEngine.cycleZoom(); break
+        case "deinterlace_cycle": vlcEngine.cycleDeinterlace(); break
+        case "audio_delay_down": vlcEngine.adjustAudioDelayMs(-50); break
+        case "audio_delay_up": vlcEngine.adjustAudioDelayMs(50); break
+        case "sub_delay_down": vlcEngine.adjustSubtitleDelayMs(-50); break
+        case "sub_delay_up": vlcEngine.adjustSubtitleDelayMs(50); break
         case "snapshot": vlcEngine.takeSnapshot(); break
         case "record": vlcEngine.toggleRecording(); break
         case "ab_loop": vlcEngine.toggleAbLoopStep(); break
         case "add_bookmark":
             if (vlcEngine.currentPath) {
                 libraryMgr.addBookmark(vlcEngine.currentPath, vlcEngine.positionMs, "")
-                vlcEngine.osdMessage("Bookmark added at " + vlcEngine.positionText)
+                vlcEngine.osdMessage((i18n.strings["osd_bookmark_added"] || "Bookmark added at") + " " + vlcEngine.positionText)
             }
             break
         case "open_file": win.openFilesDialog(); break
         case "open_network": openNetworkModal.open = true; break
+        case "open_disc": openDiscModal.open = true; break
+        case "open_capture": openCaptureModal.open = true; break
+        case "media_info": mediaInfoModal.open = !mediaInfoModal.open; break
+        case "messages_logs": messagesLogModal.open = !messagesLogModal.open; break
         case "settings": settingsModal.open = !settingsModal.open; break
         case "hide_ui": playerView.uiHidden = !playerView.uiHidden; break
         case "mini_player":
@@ -140,7 +166,7 @@ ApplicationWindow {
             }
 
             // Do not intercept typing inside modals
-            if (settingsModal.open || openNetworkModal.open || newPlaylistModal.open || profilesModal.open || shortcutsModal.open || addSubtitlesModal.open || onboardingModal.open) {
+            if (settingsModal.open || openNetworkModal.open || newPlaylistModal.open || profilesModal.open || shortcutsModal.open || addSubtitlesModal.open || onboardingModal.open || jumpTimeModal.open || openDiscModal.open || openCaptureModal.open || videoEffectsModal.open || mediaInfoModal.open || convertStreamModal.open || messagesLogModal.open) {
                 if (event.key === Qt.Key_Escape) {
                     settingsModal.open = false
                     openNetworkModal.open = false
@@ -148,6 +174,13 @@ ApplicationWindow {
                     profilesModal.open = false
                     shortcutsModal.open = false
                     addSubtitlesModal.open = false
+                    jumpTimeModal.open = false
+                    openDiscModal.open = false
+                    openCaptureModal.open = false
+                    videoEffectsModal.open = false
+                    mediaInfoModal.open = false
+                    convertStreamModal.open = false
+                    messagesLogModal.open = false
                     rootArea.forceActiveFocus()
                     event.accepted = true
                 }
@@ -206,9 +239,16 @@ ApplicationWindow {
 
             onOpenFileClicked: win.openFilesDialog()
             onOpenNetworkClicked: openNetworkModal.open = true
+            onOpenDiscClicked: openDiscModal.open = true
+            onOpenCaptureClicked: openCaptureModal.open = true
             onOpenLibraryClicked: win.activeTab = "home"
             onOpenSubtitlesClicked: { addSubtitlesModal.activeSubTab = 0; addSubtitlesModal.open = true }
             onToggleEqualizerClicked: equalizerPopup.open = !equalizerPopup.open
+            onOpenVideoEffectsClicked: videoEffectsModal.open = true
+            onOpenJumpTimeClicked: jumpTimeModal.open = true
+            onOpenConvertStreamClicked: (tabIdx) => { convertStreamModal.activeTab = tabIdx; convertStreamModal.open = true }
+            onOpenMediaInfoClicked: mediaInfoModal.open = true
+            onOpenLogsClicked: messagesLogModal.open = true
             onToggleQueueClicked: queueDrawer.open = !queueDrawer.open
             onOpenCustomizeClicked: customizeOverlay.open = true
             onOpenMiniPlayerClicked: {
@@ -264,7 +304,14 @@ ApplicationWindow {
                 rootArea.forceActiveFocus()
             }
             onOpenFileClicked: win.openFilesDialog()
+            onOpenFolderClicked: {
+                var dir = dialogHelper.pickFolder(i18n.strings["open_folder"] || "Open Folder")
+                if (dir) { vlcEngine.openMedia(dir); win.activeTab = "player" }
+            }
+            onOpenDiscClicked: openDiscModal.open = true
+            onOpenCaptureClicked: openCaptureModal.open = true
             onOpenNetworkClicked: openNetworkModal.open = true
+            onOpenRecentSelected: (p) => { vlcEngine.openMedia(p); win.activeTab = "player" }
             onOpenProfilesClicked: profilesModal.open = true
             onOpenMiniPlayerClicked: {
                 miniPlayerWindow.visible = true
@@ -355,6 +402,50 @@ ApplicationWindow {
             id: addSubtitlesModal
             objectName: "addSubtitlesModal"
             onCloseRequested: { addSubtitlesModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        JumpTimeModal {
+            id: jumpTimeModal
+            objectName: "jumpTimeModal"
+            onCloseRequested: { jumpTimeModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        OpenDiscModal {
+            id: openDiscModal
+            objectName: "openDiscModal"
+            onDiscOpened: win.activeTab = "player"
+            onCloseRequested: { openDiscModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        OpenCaptureModal {
+            id: openCaptureModal
+            objectName: "openCaptureModal"
+            onCaptureOpened: win.activeTab = "player"
+            onCloseRequested: { openCaptureModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        VideoEffectsModal {
+            id: videoEffectsModal
+            objectName: "videoEffectsModal"
+            onCloseRequested: { videoEffectsModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        MediaInfoModal {
+            id: mediaInfoModal
+            objectName: "mediaInfoModal"
+            onCloseRequested: { mediaInfoModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        ConvertStreamModal {
+            id: convertStreamModal
+            objectName: "convertStreamModal"
+            onCloseRequested: { convertStreamModal.open = false; rootArea.forceActiveFocus() }
+        }
+
+        MessagesLogModal {
+            id: messagesLogModal
+            objectName: "messagesLogModal"
+            onCloseRequested: { messagesLogModal.open = false; rootArea.forceActiveFocus() }
         }
 
         // Frameless window subtle outer border + corner resize handle

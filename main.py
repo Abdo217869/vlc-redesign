@@ -20,6 +20,7 @@ from core.subtitles_service import SubtitlesService
 from core.thumbnail_provider import FramePreviewExtractor, SeekPreviewProvider
 from core.video_renderer import VideoFrameBuffer, VlcVideoSurface
 from core.vlc_engine import VlcEngine, vlc as vlc_module
+from core.win_integration import WindowsIntegration
 
 
 IPC_SERVER_NAME = "vlc-redesign-single-instance-v1"
@@ -101,12 +102,14 @@ def main() -> int:
     subtitles_svc = SubtitlesService(data_dir)
     network_svc = NetworkService()
     dialog_helper = DialogHelper()
+    win_integration = WindowsIntegration(app)
+    app.installNativeEventFilter(win_integration.event_filter)
 
     # Keep strong Python references for the entire Qt application lifetime
     app._services = [
         settings_mgr, i18n_mgr, library_mgr, frame_buffer,
         preview_provider, preview_extractor, vlc_engine,
-        subtitles_svc, network_svc, dialog_helper, local_server,
+        subtitles_svc, network_svc, dialog_helper, local_server, win_integration,
     ]
 
     # Register custom Scene Graph video item
@@ -133,6 +136,24 @@ def main() -> int:
         return 1
 
     root_win = engine.rootObjects()[0]
+
+    # Attach Windows Taskbar progress & hardware media keys
+    try:
+        win_integration.attach_window(int(root_win.winId()))
+        def _sync_taskbar() -> None:
+            win_integration.update_taskbar_progress(
+                vlc_engine.positionMs, vlc_engine.durationMs, vlc_engine.isPlaying, vlc_engine.hasMedia
+            )
+        vlc_engine.timeChanged.connect(_sync_taskbar)
+        vlc_engine.stateChanged.connect(_sync_taskbar)
+        def _on_media_key(act: str) -> None:
+            if act == "play_pause": vlc_engine.togglePlayPause()
+            elif act == "stop": vlc_engine.stop()
+            elif act == "next": vlc_engine.nextTrack()
+            elif act == "prev": vlc_engine.previousTrack()
+        win_integration.mediaKeyPressed.connect(_on_media_key)
+    except Exception:
+        pass
 
     # Handle incoming files from secondary instances
     if local_server is not None:

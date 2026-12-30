@@ -11,7 +11,11 @@ Rectangle {
 
     signal tabSelected(string tab)
     signal openFileClicked()
+    signal openFolderClicked()
+    signal openDiscClicked()
+    signal openCaptureClicked()
     signal openNetworkClicked()
+    signal openRecentSelected(string path)
     signal openProfilesClicked()
     signal openMiniPlayerClicked()
     signal openSettingsClicked()
@@ -178,12 +182,73 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
 
             IconButton {
+                id: openMenuBtn
                 visible: !topBar.floatingOverVideo
                 iconName: "folder"
                 iconSize: 15
                 implicitWidth: 30; implicitHeight: 30
-                tooltipText: i18n.strings["open_file"] || "Open File"
-                onClicked: topBar.openFileClicked()
+                tooltipText: i18n.strings["open_file"] || "Open Media"
+                onClicked: openMediaPopup.open()
+
+                Popup {
+                    id: openMediaPopup
+                    y: parent.height + 6
+                    width: 240
+                    padding: 6
+                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+                    background: Rectangle { radius: 12; color: Theme.bgModal; border.width: 1; border.color: Theme.dividerBright }
+
+                    contentItem: ColumnLayout {
+                        spacing: 2
+                        Repeater {
+                            model: [
+                                { id: "file",    icon: "folder",   key: "open_file" },
+                                { id: "folder",  icon: "folder",   key: "open_folder" },
+                                { id: "disc",    icon: "video",    key: "open_disc" },
+                                { id: "network", icon: "network",  key: "open_network" },
+                                { id: "capture", icon: "snapshot", key: "open_capture" }
+                            ]
+                            delegate: Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true; height: 30; radius: 7
+                                color: omMa.containsMouse ? Theme.accentSoft : "transparent"
+                                RowLayout {
+                                    anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 8
+                                    VectorIcon { width: 14; height: 14; name: modelData.icon; color: omMa.containsMouse ? Theme.accent : Theme.textSecondary }
+                                    Text { Layout.fillWidth: true; text: i18n.strings[modelData.key] || modelData.id; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 12; elide: Text.ElideRight }
+                                }
+                                MouseArea {
+                                    id: omMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        openMediaPopup.close()
+                                        if (modelData.id === "file") topBar.openFileClicked()
+                                        else if (modelData.id === "folder") topBar.openFolderClicked()
+                                        else if (modelData.id === "disc") topBar.openDiscClicked()
+                                        else if (modelData.id === "network") topBar.openNetworkClicked()
+                                        else if (modelData.id === "capture") topBar.openCaptureClicked()
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle { visible: libraryMgr.recents.length > 0; Layout.fillWidth: true; height: 1; color: Theme.divider }
+                        Text { visible: libraryMgr.recents.length > 0; text: i18n.strings["recent_media"] || "Open Recent"; color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: 10; font.weight: Font.Bold; Layout.leftMargin: 8; Layout.topMargin: 2 }
+
+                        Repeater {
+                            model: libraryMgr.recents.slice(0, 10)
+                            delegate: Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true; height: 28; radius: 6
+                                color: recMa.containsMouse ? Theme.accentSoft : "transparent"
+                                Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 10; text: modelData.title || ""; color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 11; elide: Text.ElideRight }
+                                MouseArea {
+                                    id: recMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: { openMediaPopup.close(); topBar.openRecentSelected(modelData.path) }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             IconButton {

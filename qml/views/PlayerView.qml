@@ -19,9 +19,16 @@ Item {
 
     signal openFileClicked()
     signal openNetworkClicked()
+    signal openDiscClicked()
+    signal openCaptureClicked()
     signal openLibraryClicked()
     signal openSubtitlesClicked()
     signal toggleEqualizerClicked()
+    signal openVideoEffectsClicked()
+    signal openJumpTimeClicked()
+    signal openConvertStreamClicked(int initialTab)
+    signal openMediaInfoClicked()
+    signal openLogsClicked()
     signal toggleQueueClicked()
     signal openCustomizeClicked()
     signal openMiniPlayerClicked()
@@ -695,10 +702,13 @@ Item {
         }
         onOpenMiniPlayer: playerView.openMiniPlayerClicked()
         onOpenSettings: playerView.openSettingsClicked()
+        onOpenVideoEffects: playerView.openVideoEffectsClicked()
+        onOpenMediaInfo: playerView.openMediaInfoClicked()
+        onOpenCast: playerView.openConvertStreamClicked(2)
         onAddBookmarkClicked: {
             if (vlcEngine.currentPath) {
                 libraryMgr.addBookmark(vlcEngine.currentPath, vlcEngine.positionMs, "")
-                vlcEngine.osdMessage("Bookmark saved at " + vlcEngine.positionText)
+                vlcEngine.osdMessage((i18n.strings["osd_bookmark_added"] || "Bookmark added at") + " " + vlcEngine.positionText)
             }
         }
     }
@@ -708,8 +718,15 @@ Item {
         id: contextMenu
         onOpenFileClicked: playerView.openFileClicked()
         onOpenNetworkClicked: playerView.openNetworkClicked()
+        onOpenDiscClicked: playerView.openDiscClicked()
+        onOpenCaptureClicked: playerView.openCaptureClicked()
         onOpenSubtitlesClicked: playerView.openSubtitlesClicked()
         onToggleEqualizerClicked: playerView.toggleEqualizerClicked()
+        onOpenVideoEffectsClicked: playerView.openVideoEffectsClicked()
+        onOpenJumpTimeClicked: playerView.openJumpTimeClicked()
+        onOpenConvertStreamClicked: playerView.openConvertStreamClicked(0)
+        onOpenMediaInfoClicked: playerView.openMediaInfoClicked()
+        onOpenLogsClicked: playerView.openLogsClicked()
         onOpenCustomizeClicked: playerView.openCustomizeClicked()
         onToggleHideUiClicked: playerView.uiHidden = !playerView.uiHidden
         onOpenMiniPlayerClicked: playerView.openMiniPlayerClicked()
@@ -718,7 +735,7 @@ Item {
         onAddBookmarkClicked: {
             if (vlcEngine.currentPath) {
                 libraryMgr.addBookmark(vlcEngine.currentPath, vlcEngine.positionMs, "")
-                vlcEngine.osdMessage("Bookmark saved at " + vlcEngine.positionText)
+                vlcEngine.osdMessage((i18n.strings["osd_bookmark_added"] || "Bookmark added at") + " " + vlcEngine.positionText)
             }
         }
     }

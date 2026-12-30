@@ -11,8 +11,15 @@ Popup {
 
     signal openFileClicked()
     signal openNetworkClicked()
+    signal openDiscClicked()
+    signal openCaptureClicked()
     signal openSubtitlesClicked()
     signal toggleEqualizerClicked()
+    signal openVideoEffectsClicked()
+    signal openJumpTimeClicked()
+    signal openConvertStreamClicked()
+    signal openMediaInfoClicked()
+    signal openLogsClicked()
     signal openCustomizeClicked()
     signal toggleHideUiClicked()
     signal openMiniPlayerClicked()
@@ -100,6 +107,18 @@ Popup {
             onTriggered: vlcEngine.togglePlayPause()
         }
         MenuRow {
+            iconName: "play"
+            label: i18n.strings["next_frame"] || "Next Frame"
+            shortcutHint: "E"
+            onTriggered: vlcEngine.nextFrame()
+        }
+        MenuRow {
+            iconName: "history"
+            label: i18n.strings["jump_to_time"] || "Jump to Time"
+            shortcutHint: "Ctrl+T"
+            onTriggered: ctxMenu.openJumpTimeClicked()
+        }
+        MenuRow {
             iconName: "folder"
             label: i18n.strings["open_file"] || "Open File"
             shortcutHint: "Ctrl+O"
@@ -110,6 +129,18 @@ Popup {
             label: i18n.strings["open_network"] || "Open Network Stream"
             shortcutHint: "Ctrl+N"
             onTriggered: ctxMenu.openNetworkClicked()
+        }
+        MenuRow {
+            iconName: "video"
+            label: i18n.strings["open_disc"] || "Open Disc"
+            shortcutHint: "Ctrl+D"
+            onTriggered: ctxMenu.openDiscClicked()
+        }
+        MenuRow {
+            iconName: "snapshot"
+            label: i18n.strings["open_capture"] || "Open Capture Device"
+            shortcutHint: "Ctrl+Shift+C"
+            onTriggered: ctxMenu.openCaptureClicked()
         }
 
         MenuSep {}
@@ -202,6 +233,22 @@ Popup {
             onTriggered: ctxMenu.toggleEqualizerClicked()
         }
         MenuRow {
+            iconName: "video"
+            label: i18n.strings["video_effects"] || "Video Effects"
+            onTriggered: ctxMenu.openVideoEffectsClicked()
+        }
+        MenuRow {
+            iconName: "network"
+            label: (i18n.strings["convert_save"] || "Convert") + " / Stream / Cast"
+            onTriggered: ctxMenu.openConvertStreamClicked()
+        }
+        MenuRow {
+            iconName: "info"
+            label: i18n.strings["media_info"] || "Media Information"
+            shortcutHint: "Ctrl+I"
+            onTriggered: ctxMenu.openMediaInfoClicked()
+        }
+        MenuRow {
             iconName: "bookmarks"
             label: i18n.strings["add_bookmark"] || "Add Bookmark"
             shortcutHint: "Ctrl+B"
@@ -237,9 +284,21 @@ Popup {
         }
         MenuRow {
             iconName: "eye_off"
-            label: i18n.strings["hide_ui"] || "Hide Interface"
-            shortcutHint: "H"
+            label: i18n.strings["hide_ui"] || "Minimal Interface"
+            shortcutHint: "Ctrl+H"
             onTriggered: ctxMenu.toggleHideUiClicked()
+        }
+        MenuRow {
+            iconName: "maximize"
+            label: i18n.strings["always_on_top"] || "Always on Top"
+            active: settingsMgr.values["always_on_top"] === true
+            onTriggered: settingsMgr.set("always_on_top", !(settingsMgr.values["always_on_top"] === true))
+        }
+        MenuRow {
+            iconName: "info"
+            label: i18n.strings["messages_logs"] || "Messages & Logs"
+            shortcutHint: "Ctrl+Shift+M"
+            onTriggered: ctxMenu.openLogsClicked()
         }
         MenuRow {
             iconName: "mini_player"

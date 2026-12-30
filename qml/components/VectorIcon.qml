@@ -77,11 +77,11 @@ Item {
             body = "<circle cx='11' cy='11' r='7' " + s + "/><line x1='21' y1='21' x2='16.65' y2='16.65' " + s + "/>"
         } else if (n === "home") {
             body = "<path d='M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z' " + s + "/><polyline points='9 21 9 13 15 13 15 21' " + s + "/>"
-        } else if (n === "video") {
+        } else if (n === "video" || n === "video_effects") {
             body = "<polygon points='23 7 16 12 23 17 23 7' " + s + "/><rect x='1.5' y='5.5' width='14.5' height='13' rx='2' " + s + "/>"
         } else if (n === "music") {
             body = "<path d='M9 18V5l12-2v13' " + s + "/><circle cx='6' cy='18' r='3' " + s + "/><circle cx='18' cy='16' r='3' " + s + "/>"
-        } else if (n === "network") {
+        } else if (n === "network" || n === "cast") {
             body = "<circle cx='12' cy='12' r='9' " + s + "/><line x1='3' y1='12' x2='21' y2='12' " + s + "/><ellipse cx='12' cy='12' rx='4' ry='9' " + s + "/>"
         } else if (n === "history") {
             body = "<circle cx='12' cy='12' r='9' " + s + "/><polyline points='12 7 12 12 15.5 14' " + s + "/>"
@@ -105,7 +105,7 @@ Item {
             body = "<polyline points='3 6 5 6 21 6' " + s + "/><path d='M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6' " + s + "/><path d='M10 11v6' " + s + "/><path d='M14 11v6' " + s + "/><path d='M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2' " + s + "/>"
         } else if (n === "check") {
             body = "<polyline points='5 12.5 10 17.5 19 7' " + s + "/>"
-        } else if (n === "info") {
+        } else if (n === "info" || n === "media_info") {
             body = "<circle cx='12' cy='12' r='9' " + s + "/><line x1='12' y1='16' x2='12' y2='12' " + s + "/><circle cx='12' cy='8' r='1.1' " + f + "/>"
         } else if (n === "eye_off") {
             body = "<path d='M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94' " + s + "/><path d='M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19' " + s + "/><line x1='2' y1='2' x2='22' y2='22' " + s + "/>"

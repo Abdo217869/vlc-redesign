@@ -128,7 +128,7 @@ class VlcEngine(QObject):
 
     # Internal thread-safe marshalling signals
     _logReceived = Signal(dict)
-    _subitemsResolved = Signal(str, list)
+    _subitemsResolved = Signal(str, list, list)
     _renderersUpdated = Signal()
 
     def __init__(
@@ -308,7 +308,7 @@ class VlcEngine(QObject):
         args = [
             "--no-video-title-show",
             "--no-osd",
-            "--quiet",
+            "--verbose=1",
             f"--file-caching={int(s.get('file_caching_ms') or 300)}",
             f"--network-caching={int(s.get('network_caching_ms') or 1000)}",
         ]
@@ -404,12 +404,15 @@ class VlcEngine(QObject):
                             msg = buf.value.decode("utf-8", errors="ignore")
                     if not msg and fmt:
                         msg = fmt.decode("utf-8", errors="ignore") if isinstance(fmt, bytes) else str(fmt)
-                    mod_p = ctypes.c_char_p()
-                    file_p = ctypes.c_char_p()
-                    line_v = ctypes.c_uint(0)
-                    if ctx:
-                        vlc.libvlc_log_get_context(ctx, ctypes.byref(mod_p), ctypes.byref(file_p), ctypes.byref(line_v))
-                    module_name = mod_p.value.decode("utf-8", errors="ignore") if mod_p.value else "core"
+                    module_name = "vlc"
+                    try:
+                        if ctx:
+                            res = vlc.libvlc_log_get_context(ctx)
+                            if isinstance(res, tuple) and res and res[0]:
+                                m0 = res[0]
+                                module_name = m0.decode("utf-8", errors="ignore") if isinstance(m0, bytes) else str(m0)
+                    except Exception:
+                        pass
                     log_sig.emit({
                         "time": datetime.now().strftime("%H:%M:%S"),
                         "level": lvl_names.get(int(level), "INFO"),
@@ -912,14 +915,62 @@ class VlcEngine(QObject):
         elif len(media_paths) > 1:
             self.playList(media_paths, 0)
 
+    def _parse_local_playlist_file(self, path: str) -> list[str]:
+        """Fast, reliable local parser for .m3u, .m3u8, .pls, .xspf playlists."""
+        p = Path(path)
+        if not p.is_file():
+            return []
+        ext = p.suffix.lower()
+        base_dir = p.parent
+        entries: list[str] = []
+        try:
+            raw = p.read_text(encoding="utf-8-sig", errors="ignore")
+            if ext in (".m3u", ".m3u8"):
+                for line in raw.splitlines():
+                    line = line.strip()
+                    if not line or line.startswith("#"):
+                        continue
+                    if line.startswith(("http://", "https://", "rtsp://", "file:///")):
+                        entries.append(line)
+                    else:
+                        cand = Path(line)
+                        if not cand.is_absolute():
+                            cand = base_dir / cand
+                        entries.append(str(cand))
+            elif ext == ".pls":
+                for line in raw.splitlines():
+                    if line.strip().lower().startswith("file") and "=" in line:
+                        val = line.split("=", 1)[1].strip()
+                        if val:
+                            entries.append(val)
+            elif ext == ".xspf":
+                import xml.etree.ElementTree as ET
+                root = ET.fromstring(raw.encode("utf-8"))
+                for elem in root.iter():
+                    if elem.tag.split("}")[-1] == "location" and elem.text:
+                        loc = elem.text.strip()
+                        norm, _ = _normalize_path_or_url(loc)
+                        if norm:
+                            entries.append(norm)
+        except Exception:
+            pass
+        return entries
+
     def _resolve_and_open_subitems(self, source: str) -> None:
-        """Parse playlists (.m3u/.pls/.xspf/.cue) or URLs (YouTube) and expand libVLC subitems."""
+        """Parse playlists (.m3u/.pls/.xspf/.cue) or URLs (YouTube) and expand into queue."""
+        if not source.startswith(("http://", "https://", "rtsp://")):
+            local_entries = self._parse_local_playlist_file(source)
+            if local_entries:
+                self.playList(local_entries, 0)
+                return
+
         if self._inst is None or vlc is None:
             self._load_media(source, add_to_queue=True)
             return
 
         def _worker() -> None:
             resolved: list[str] = []
+            extra_opts: list[str] = []
             try:
                 m = self._inst.media_new(source)
                 flag = vlc.MediaParseFlag.network if source.startswith(("http://", "https://")) else vlc.MediaParseFlag.local
@@ -943,15 +994,65 @@ class VlcEngine(QObject):
                                     resolved.append(mrl)
                     finally:
                         subs.unlock()
+                # If libVLC's bundled lua couldn't resolve YouTube/web URL, resolve via yt-dlp
+                if not resolved and source.startswith(("http://", "https://")) and any(h in source.lower() for h in ("youtube.com/", "youtu.be/")):
+                    try:
+                        import yt_dlp  # type: ignore
+                        opts = {
+                            "quiet": True,
+                            "no_warnings": True,
+                            "skip_download": True,
+                            "noplaylist": True,
+                            "ignore_no_formats_error": True,
+                            "js_runtimes": {"node": {}},
+                        }
+                        with yt_dlp.YoutubeDL(opts) as ydl:
+                            info_d = ydl.extract_info(source, download=False)
+                            fmts = (info_d or {}).get("formats") or []
+                            combined = [
+                                f for f in fmts
+                                if f.get("url") and f.get("protocol") in ("https", "http")
+                                and f.get("vcodec") not in (None, "none")
+                                and f.get("acodec") not in (None, "none")
+                            ]
+                            if combined:
+                                resolved.append(str(combined[-1]["url"]))
+                            else:
+                                vids = [
+                                    f for f in fmts
+                                    if f.get("url") and f.get("protocol") in ("https", "http")
+                                    and f.get("vcodec") not in (None, "none")
+                                    and (f.get("height") or 0) <= 1080
+                                ]
+                                # Prefer H.264 (avc1) or VP9 over AV1 for fast instant libVLC playback
+                                preferred_vids = [f for f in vids if str(f.get("vcodec", "")).startswith(("avc1", "vp9", "vp09"))] or vids
+                                auds = [
+                                    f for f in fmts
+                                    if f.get("url") and f.get("protocol") in ("https", "http")
+                                    and f.get("acodec") not in (None, "none")
+                                    and f.get("vcodec") in (None, "none")
+                                ]
+                                if preferred_vids:
+                                    chosen = preferred_vids[-1]
+                                    resolved.append(str(chosen["url"]))
+                                    ua = (chosen.get("http_headers") or {}).get("User-Agent")
+                                    if ua:
+                                        extra_opts.append(f":http-user-agent={ua}")
+                                    if auds:
+                                        extra_opts.append(f":input-slave={auds[-1]['url']}")
+                    except Exception:
+                        pass
             except Exception:
                 pass
-            self._subitemsResolved.emit(source, resolved)
+            self._subitemsResolved.emit(source, resolved, extra_opts)
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    @Slot(str, list)
-    def _on_subitems_resolved(self, source: str, subitems: list[str]) -> None:
-        if subitems:
+    @Slot(str, list, list)
+    def _on_subitems_resolved(self, source: str, subitems: list[str], extra_opts: list[str]) -> None:
+        if len(subitems) == 1 and extra_opts:
+            self._load_media(subitems[0], add_to_queue=True, extra_options=extra_opts)
+        elif subitems:
             self.playList(subitems, 0)
         else:
             self._load_media(source, add_to_queue=True)
@@ -1525,20 +1626,17 @@ class VlcEngine(QObject):
             pass
 
         # Detect 360° projection from media tracks
+        # Note: python-vlc defines MediaTrack audio/video/subtitle as sequential struct fields
+        # instead of a C union, so the real union pointer for ALL track types is stored at tr.audio.
         try:
             m = self._mp.get_media()
             if m is not None:
-                tracks_pp = ctypes.POINTER(ctypes.POINTER(vlc.MediaTrack))()
-                n_tr = vlc.libvlc_media_tracks_get(m, ctypes.byref(tracks_pp))
                 is_360_now = False
-                if n_tr > 0 and tracks_pp:
-                    for i in range(n_tr):
-                        tr = tracks_pp[i].contents
-                        if tr.type == vlc.TrackType.video and tr.video:
-                            proj = int(getattr(tr.video.contents, "projection", 0))
-                            if proj != 0:
-                                is_360_now = True
-                    vlc.libvlc_media_tracks_release(tracks_pp, n_tr)
+                for tr in (m.tracks_get() or []):
+                    if tr.type == vlc.TrackType.video and tr.audio:
+                        v = ctypes.cast(tr.audio, ctypes.POINTER(vlc.VideoTrack)).contents
+                        if int(getattr(v, "projection", 0)) != 0:
+                            is_360_now = True
                 if is_360_now != self._is_360:
                     self._is_360 = is_360_now
                     self.mediaChanged.emit()
@@ -2224,33 +2322,30 @@ class VlcEngine(QObject):
             pass
 
         try:
-            tracks_pp = ctypes.POINTER(ctypes.POINTER(vlc.MediaTrack))()
-            n_tr = vlc.libvlc_media_tracks_get(m, ctypes.byref(tracks_pp))
             codecs = []
-            if n_tr > 0 and tracks_pp:
-                for i in range(n_tr):
-                    tr = tracks_pp[i].contents
-                    entry: dict[str, Any] = {
-                        "stream": i,
-                        "type": str(tr.type).split(".")[-1].capitalize(),
-                        "codec": _fourcc_to_str(tr.original_fourcc or tr.codec),
-                        "bitrate": int(tr.bitrate or 0),
-                        "language": tr.language.decode("utf-8", errors="ignore") if tr.language else "",
-                        "details": "",
-                    }
-                    if tr.type == vlc.TrackType.video and tr.video:
-                        v = tr.video.contents
-                        fps = (v.frame_rate_num / v.frame_rate_den) if v.frame_rate_den else 0.0
-                        entry["details"] = f"{v.width}×{v.height}" + (f" @ {fps:.2f} fps" if fps > 0 else "")
-                    elif tr.type == vlc.TrackType.audio and tr.audio:
-                        a = tr.audio.contents
-                        entry["details"] = f"{a.rate} Hz, {a.channels} ch"
-                    elif tr.type == vlc.TrackType.text and tr.subtitle:
-                        sub = tr.subtitle.contents
-                        enc = sub.encoding.decode("utf-8", errors="ignore") if sub.encoding else ""
-                        entry["details"] = enc or "Subtitle"
-                    codecs.append(entry)
-                vlc.libvlc_media_tracks_release(tracks_pp, n_tr)
+            for i, tr in enumerate(m.tracks_get() or []):
+                entry: dict[str, Any] = {
+                    "stream": i,
+                    "type": str(tr.type).split(".")[-1].capitalize(),
+                    "codec": _fourcc_to_str(tr.original_fourcc or tr.codec),
+                    "bitrate": 0,
+                    "language": "",
+                    "details": "",
+                }
+                if tr.type == vlc.TrackType.video and tr.audio:
+                    v = ctypes.cast(tr.audio, ctypes.POINTER(vlc.VideoTrack)).contents
+                    fps = (v.frame_rate_num / v.frame_rate_den) if v.frame_rate_den else 0.0
+                    res_w = int(v.width) or self._frame_buffer.resolution[0]
+                    res_h = int(v.height) or self._frame_buffer.resolution[1]
+                    entry["details"] = f"{res_w}×{res_h}" + (f" @ {fps:.2f} fps" if fps > 0 else "")
+                elif tr.type == vlc.TrackType.audio and tr.audio:
+                    a = tr.audio.contents
+                    entry["details"] = f"{int(a.rate)} Hz, {int(a.channels)} ch"
+                elif tr.type == vlc.TrackType.text and tr.audio:
+                    sub = ctypes.cast(tr.audio, ctypes.POINTER(vlc.SubtitleTrack)).contents
+                    enc = sub.encoding.decode("utf-8", errors="ignore") if sub.encoding else ""
+                    entry["details"] = enc or "Subtitle"
+                codecs.append(entry)
             info["codecs"] = codecs
         except Exception:
             pass

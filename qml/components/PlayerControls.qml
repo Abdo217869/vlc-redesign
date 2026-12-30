@@ -23,6 +23,9 @@ Rectangle {
     signal toggleSleepPopup()
     signal openMiniPlayer()
     signal openSettings()
+    signal openVideoEffects()
+    signal openMediaInfo()
+    signal openCast()
     signal addBookmarkClicked()
 
     radius: 18
@@ -469,6 +472,9 @@ Rectangle {
                             case "snapshot": vlcEngine.takeSnapshot(); break
                             case "record": vlcEngine.toggleRecording(); break
                             case "mini_player": hud.openMiniPlayer(); break
+                            case "video_effects": hud.openVideoEffects(); break
+                            case "media_info": hud.openMediaInfo(); break
+                            case "cast": hud.openCast(); break
                             case "shuffle": vlcEngine.toggleShuffle(); break
                             case "repeat": vlcEngine.cycleRepeatMode(); break
                             case "settings": hud.openSettings(); break

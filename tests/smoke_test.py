@@ -66,7 +66,7 @@ def main() -> int:
 
     preview_provider = SeekPreviewProvider(data_dir / "previews")
     preview_extractor = FramePreviewExtractor(vlc_module, preview_provider, data_dir / "thumbs")
-    vlc_engine = VlcEngine(settings_mgr, library_mgr, frame_buffer, preview_extractor)
+    vlc_engine = VlcEngine(settings_mgr, library_mgr, frame_buffer, preview_extractor, i18n=i18n_mgr)
     subtitles_svc = SubtitlesService(data_dir)
     network_svc = NetworkService()
     dialog_helper = DialogHelper()
@@ -180,6 +180,9 @@ def main() -> int:
                 "onboardingModal", "profilesModal", "newPlaylistModal",
                 "openNetworkModal", "shortcutsModal", "addSubtitlesModal",
                 "customizeOverlay", "equalizerPopup", "queueDrawer",
+                "jumpTimeModal", "openDiscModal", "openCaptureModal",
+                "videoEffectsModal", "mediaInfoModal", "convertStreamModal",
+                "messagesLogModal",
             ):
                 item = win.findChild(object, obj_name)
                 if item is not None:
