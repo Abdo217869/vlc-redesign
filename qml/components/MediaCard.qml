@@ -14,21 +14,20 @@ Rectangle {
     implicitWidth: squareThumb ? 185 : 230
     implicitHeight: squareThumb ? 236 : 196
     radius: Theme.radiusCard
-    color: cardMa.containsMouse ? Theme.bgCardHover : Theme.bgCard
-    border.width: 1
-    border.color: cardMa.containsMouse ? Theme.accentBorder : Theme.divider
+    color: "transparent"
+    border.width: 0
     Behavior on color { ColorAnimation { duration: 120 } }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.margins: 0
         spacing: 8
 
         // Thumbnail container
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: card.squareThumb ? 160 : 122
-            radius: 8
+            radius: 12
             color: Theme.isDark ? "#151518" : "#E2E2E8"
             clip: true
 

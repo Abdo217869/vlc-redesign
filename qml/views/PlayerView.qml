@@ -68,7 +68,7 @@ Item {
     // Background canvas (#1B1B1B / cinema black when playing video)
     Rectangle {
         anchors.fill: parent
-        color: vlcEngine.hasMedia && !vlcEngine.isAudioOnly ? "#0B0B0C" : Theme.bgMain
+        color: Theme.bgMain
     }
 
     // --- Real libVLC GPU Scene Graph Video Surface ---
@@ -627,7 +627,9 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 16
+        anchors.leftMargin: 24
+        anchors.rightMargin: 24
+        anchors.bottomMargin: 20
         isFullscreen: playerView.isFullscreen
         queueOpen: playerView.queueOpen
         eqOpen: playerView.eqOpen

@@ -3,7 +3,10 @@ from __future__ import annotations
 import copy
 import json
 import os
-import winreg
+try:
+    import winreg
+except ImportError:  # non-Windows
+    winreg = None  # type: ignore
 from pathlib import Path
 from typing import Any
 
@@ -107,7 +110,7 @@ def _default_profile_settings() -> dict[str, Any]:
         "seek_step_seconds": 10,
         "mouse_wheel_action": "volume",  # volume | seek
         "double_click_fullscreen": True,
-        "toolbar_buttons": list(TOOLBAR_PRESETS["standard"]),
+        "toolbar_buttons": list(TOOLBAR_PRESETS["minimal"]),
         "shortcuts": copy.deepcopy(DEFAULT_SHORTCUTS),
 
         # Playback
@@ -177,6 +180,8 @@ def _default_profile_settings() -> dict[str, Any]:
 
 
 def detect_windows_dark_mode() -> bool:
+    if winreg is None:
+        return True
     try:
         key = winreg.OpenKey(
             winreg.HKEY_CURRENT_USER,
@@ -260,7 +265,9 @@ class SettingsManager(QObject):
 
     @Property("QVariantMap", notify=settingsChanged)
     def values(self) -> dict[str, Any]:
-        return self._active
+        v = dict(self._active)
+        v["opensubtitles_api_key"] = self._secret_get()
+        return v
 
     @Property("QVariantList", constant=True)
     def accentPalette(self) -> list[dict[str, str]]:
@@ -336,13 +343,44 @@ class SettingsManager(QObject):
 
     @Slot(str, result="QVariant")
     def get(self, key: str) -> Any:
+        if key == "opensubtitles_api_key":
+            return self._secret_get()
         return self._active.get(key)
+
+    def _secret_get(self) -> str:
+        try:
+            import keyring
+            v = keyring.get_password("vlc-redesign", "opensubtitles_api_key")
+            if v:
+                return v
+        except Exception:
+            pass
+        return str(self._active.get("opensubtitles_api_key", "") or "")
+
+    def _secret_set(self, value: str) -> None:
+        try:
+            import keyring
+            if value:
+                keyring.set_password("vlc-redesign", "opensubtitles_api_key", value)
+            else:
+                try:
+                    keyring.delete_password("vlc-redesign", "opensubtitles_api_key")
+                except Exception:
+                    pass
+            self._active["opensubtitles_api_key"] = ""
+            return
+        except Exception:
+            pass
+        self._active["opensubtitles_api_key"] = value
 
     @Slot(str, "QVariant")
     def set(self, key: str, value: Any) -> None:
         if hasattr(value, "toVariant"):
             value = value.toVariant()
-        self._active[key] = value
+        if key == "opensubtitles_api_key":
+            self._secret_set(str(value or ""))
+        else:
+            self._active[key] = value
         self._save()
         self.settingsChanged.emit()
         if key == "theme_mode":
@@ -367,6 +405,10 @@ class SettingsManager(QObject):
     @Slot(str, bool)
     def setExtensionEnabled(self, ext_id: str, enabled: bool) -> None:
         self._active.setdefault("extensions", {})[ext_id] = bool(enabled)
+        sync = {"dlna": "dlna_enabled", "smb": "smb_enabled",
+                "auto_resume": "remember_position"}
+        if ext_id in sync:
+            self._active[sync[ext_id]] = bool(enabled)
         self._save()
         self.settingsChanged.emit()
 

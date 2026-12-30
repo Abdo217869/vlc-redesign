@@ -12,7 +12,7 @@ from typing import Any, Optional
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
-from core.library_manager import AUDIO_EXTS, LibraryManager, format_duration_ms
+from core.library_manager import AUDIO_EXTS, LibraryManager, format_hms_ms
 from core.settings_manager import SettingsManager
 from core.thumbnail_provider import FramePreviewExtractor
 from core.video_renderer import VideoFrameBuffer
@@ -302,11 +302,11 @@ class VlcEngine(QObject):
 
     @Property(str, notify=timeChanged)
     def positionText(self) -> str:
-        return format_duration_ms(self._position_ms)
+        return format_hms_ms(self._position_ms)
 
     @Property(str, notify=timeChanged)
     def durationText(self) -> str:
-        return format_duration_ms(self._duration_ms)
+        return format_hms_ms(self._duration_ms)
 
     @Property(float, notify=timeChanged)
     def progress(self) -> float:
@@ -453,8 +453,11 @@ class VlcEngine(QObject):
 
         # Normalize local file URL if dropped from QML
         if path_or_url.startswith("file:///"):
-            path_or_url = path_or_url[8:].replace("/", "\\")
-        is_net = path_or_url.startswith(("http://", "https://", "rtsp://", "mms://", "udp://", "rtp://"))
+            from urllib.parse import unquote, urlparse
+            path_or_url = unquote(urlparse(path_or_url).path)
+            if os.name == "nt" and len(path_or_url) > 2 and path_or_url[2] == ":":
+                path_or_url = path_or_url[1:]
+        is_net = path_or_url.startswith(("http://", "https://", "rtsp://", "mms://", "udp://", "rtp://", "smb://", "ftp://"))
         if not is_net:
             path_or_url = os.path.normpath(path_or_url)
 
@@ -523,7 +526,7 @@ class VlcEngine(QObject):
         # Record in history
         self._library.recordPlaybackState(
             path_or_url,
-            0,
+            self._library.getResumePosition(path_or_url) if not is_net else 0,
             0,
             save_history=bool(self._settings.get("save_history")),
             remember_position=bool(self._settings.get("remember_position")),
@@ -532,7 +535,7 @@ class VlcEngine(QObject):
     def _apply_resume(self, pos_ms: int) -> None:
         if self._mp is not None and self._has_media:
             self._mp.set_time(int(pos_ms))
-            self.osdMessage.emit(f"Resumed from {format_duration_ms(pos_ms)}")
+            self.osdMessage.emit(f"Resumed from {format_hms_ms(pos_ms)}")
 
     @Slot()
     def togglePlayPause(self) -> None:
@@ -688,7 +691,7 @@ class VlcEngine(QObject):
                         "index": i,
                         "name": f"Chapter {i + 1}",
                         "time_ms": approx_ms,
-                        "time_str": format_duration_ms(approx_ms),
+                        "time_str": format_hms_ms(approx_ms),
                         "active": i == curr_ch,
                     })
             self._chapters = ch_list
@@ -737,7 +740,10 @@ class VlcEngine(QObject):
         if not file_path or self._mp is None:
             return
         if file_path.startswith("file:///"):
-            file_path = file_path[8:].replace("/", "\\")
+            from urllib.parse import unquote, urlparse
+            file_path = unquote(urlparse(file_path).path)
+            if os.name == "nt" and len(file_path) > 2 and file_path[2] == ":":
+                file_path = file_path[1:]
         if os.path.isfile(file_path):
             uri = Path(file_path).as_uri()
             try:
@@ -868,11 +874,11 @@ class VlcEngine(QObject):
         if self._ab_a < 0:
             self._ab_a = self._position_ms
             self._ab_b = -1
-            self.osdMessage.emit(f"A-B Loop: Point A = {format_duration_ms(self._ab_a)}")
+            self.osdMessage.emit(f"A-B Loop: Point A = {format_hms_ms(self._ab_a)}")
         elif self._ab_b < 0:
             if self._position_ms > self._ab_a + 300:
                 self._ab_b = self._position_ms
-                self.osdMessage.emit(f"A-B Loop Active ({format_duration_ms(self._ab_a)} - {format_duration_ms(self._ab_b)})")
+                self.osdMessage.emit(f"A-B Loop Active ({format_hms_ms(self._ab_a)} - {format_hms_ms(self._ab_b)})")
             else:
                 self._ab_a = self._position_ms
         else:

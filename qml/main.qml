@@ -50,7 +50,7 @@ ApplicationWindow {
     }
 
     onVisibilityChanged: {
-        if (visibility === Window.Minimized && settingsMgr.values["pause_when_minimized"] === true) {
+        if (win.visibility === Window.Minimized && settingsMgr.values["pause_when_minimized"] === true) {
             vlcEngine.pause()
         }
     }
@@ -240,6 +240,7 @@ ApplicationWindow {
             onOpenFileClicked: win.openFilesDialog()
             onOpenNetworkClicked: openNetworkModal.open = true
             onNewPlaylistClicked: newPlaylistModal.open = true
+            onSectionSelected: (s) => { win.activeTab = s; rootArea.forceActiveFocus() }
             onOpenSubtitlesBatchClicked: { addSubtitlesModal.activeSubTab = 1; addSubtitlesModal.open = true }
         }
 
@@ -277,7 +278,7 @@ ApplicationWindow {
             anchors.bottom: parent.bottom
             anchors.right: parent.right
             anchors.topMargin: 12
-            anchors.bottomMargin: win.activeTab === "player" ? 124 : 16
+            anchors.bottomMargin: win.activeTab === "player" ? 108 : 16
             anchors.rightMargin: 16
             z: 55
             onCloseRequested: queueDrawer.open = false
@@ -291,7 +292,7 @@ ApplicationWindow {
             id: equalizerPopup
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 124
+            anchors.bottomMargin: 108
             z: 60
             onCloseRequested: equalizerPopup.open = false
         }
@@ -350,7 +351,7 @@ ApplicationWindow {
             color: "transparent"
             border.width: win.isFullscreen ? 0 : 1
             border.color: Theme.dividerBright
-            z: 199
+            z: 30
         }
 
         // Bottom-right resize grip for frameless window
