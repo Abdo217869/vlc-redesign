@@ -26,16 +26,26 @@ Rectangle {
     signal addBookmarkClicked()
 
     radius: 18
-    color: Theme.hudBg
-    border.width: 1
-    border.color: Theme.hudBorder
+    color: "transparent"
+    border.width: 0
     implicitHeight: 78
-    layer.enabled: true
-    layer.effect: MultiEffect {
-        shadowEnabled: true
-        shadowColor: Qt.rgba(0, 0, 0, 0.45)
-        shadowBlur: 0.9
-        shadowVerticalOffset: 8
+
+    // Separate shadowed background so previewCard (y < 0) is NEVER clipped by layer.enabled
+    Rectangle {
+        id: hudSurface
+        anchors.fill: parent
+        radius: 18
+        color: Theme.hudBg
+        border.width: 1
+        border.color: Theme.hudBorder
+        z: -1
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: Qt.rgba(0, 0, 0, 0.45)
+            shadowBlur: 0.9
+            shadowVerticalOffset: 8
+        }
     }
 
     // Preview timestamp state
@@ -355,9 +365,9 @@ Rectangle {
                         onMoved: (v) => vlcEngine.setVolume(Math.round(v))
                     }
 
-                    // Stereo Green-Yellow Audio Level Meter
+                    // Stereo Green-Yellow Audio Level Meter (real PCM RMS only)
                     Column {
-                        visible: settingsMgr.values["show_audio_meter"] !== false
+                        visible: vlcEngine.hasRealAudioMeter && (settingsMgr.values["show_audio_meter"] !== false)
                         spacing: 2
                         width: 86
 

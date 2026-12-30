@@ -12,6 +12,7 @@ from typing import Any, Optional
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
+from core.audio_output import CHANNELS, FRAME_BYTES, SAMPLE_RATE, QtAudioBridge
 from core.library_manager import AUDIO_EXTS, LibraryManager, format_hms_ms
 from core.settings_manager import SettingsManager
 from core.thumbnail_provider import FramePreviewExtractor
@@ -103,10 +104,12 @@ class VlcEngine(QObject):
         self._rate = float(self._settings.get("default_speed") or 1.0)
         self._aspect_ratio = str(self._settings.get("default_aspect_ratio") or "Default")
 
-        # Tracks & Chapters
+        # Tracks, Chapters & Titles
         self._audio_tracks: list[dict[str, Any]] = []
         self._sub_tracks: list[dict[str, Any]] = []
+        self._video_tracks: list[dict[str, Any]] = []
         self._chapters: list[dict[str, Any]] = []
+        self._titles: list[dict[str, Any]] = []
         self._audio_delay_ms = 0
         self._sub_delay_ms = 0
 
@@ -135,10 +138,18 @@ class VlcEngine(QObject):
         self._eq_bands = list(self._settings.get("eq_bands") or [0.0] * 10)
         self._eq_presets: list[str] = []
 
-        # Live audio VU meter (0.0 .. 1.0)
+        # Live real audio VU meter (fed from libVLC S16N PCM via QtAudioBridge)
         self._audio_level_l = 0.0
         self._audio_level_r = 0.0
-        self._vu_phase = 0.0
+        self._audio_bridge: Optional[QtAudioBridge] = None
+        self._use_audio_callbacks = False
+        try:
+            self._audio_bridge = QtAudioBridge(self)
+            self._audio_bridge.set_volume(self._volume)
+            self._audio_bridge.set_muted(self._muted)
+            self._audio_bridge.levelsUpdated.connect(self._on_real_audio_levels)
+        except Exception:
+            self._audio_bridge = None
 
         self._init_vlc()
 
@@ -147,12 +158,6 @@ class VlcEngine(QObject):
         self._poll_timer.setInterval(200)
         self._poll_timer.timeout.connect(self._poll_state)
         self._poll_timer.start()
-
-        # VU meter animation timer (50ms)
-        self._vu_timer = QTimer(self)
-        self._vu_timer.setInterval(50)
-        self._vu_timer.timeout.connect(self._tick_audio_meter)
-        self._vu_timer.start()
 
         # Sleep timer 1-second tick
         self._sleep_timer = QTimer(self)
@@ -236,6 +241,40 @@ class VlcEngine(QObject):
         self._cb_refs = [_format_cb, cast_format_cb, _cleanup_cb, _lock_cb, _unlock_cb, _display_cb]
         self._mp.video_set_format_callbacks(cast_format_cb, _cleanup_cb)
         self._mp.video_set_callbacks(_lock_cb, _unlock_cb, _display_cb, None)
+
+        # Register real PCM audio callbacks when using auto output and QtAudioBridge is ready
+        aout_setting = str(self._settings.get("audio_output") or "auto").lower()
+        self._use_audio_callbacks = bool(
+            aout_setting == "auto" and self._audio_bridge is not None and self._audio_bridge.is_ready
+        )
+        if self._use_audio_callbacks and self._audio_bridge is not None:
+            ab = self._audio_bridge
+
+            @vlc.CallbackDecorators.AudioPlayCb
+            def _a_play(opaque, samples, count, pts):
+                if samples and count > 0:
+                    raw = ctypes.string_at(samples, int(count) * FRAME_BYTES)
+                    ab.push_pcm(raw)
+
+            @vlc.CallbackDecorators.AudioPauseCb
+            def _a_pause(opaque, pts):
+                ab.on_pause()
+
+            @vlc.CallbackDecorators.AudioResumeCb
+            def _a_resume(opaque, pts):
+                ab.on_resume()
+
+            @vlc.CallbackDecorators.AudioFlushCb
+            def _a_flush(opaque, pts):
+                ab.on_flush()
+
+            @vlc.CallbackDecorators.AudioDrainCb
+            def _a_drain(opaque):
+                return None
+
+            self._cb_refs.extend([_a_play, _a_pause, _a_resume, _a_flush, _a_drain])
+            self._mp.audio_set_format("S16N", SAMPLE_RATE, CHANNELS)
+            self._mp.audio_set_callbacks(_a_play, _a_pause, _a_resume, _a_flush, _a_drain, None)
 
         # Load libVLC built-in equalizer presets
         try:
@@ -347,6 +386,18 @@ class VlcEngine(QObject):
     @Property("QVariantList", notify=chaptersChanged)
     def chapters(self) -> list[dict[str, Any]]:
         return self._chapters
+
+    @Property("QVariantList", notify=chaptersChanged)
+    def titles(self) -> list[dict[str, Any]]:
+        return self._titles
+
+    @Property("QVariantList", notify=tracksChanged)
+    def videoTracks(self) -> list[dict[str, Any]]:
+        return self._video_tracks
+
+    @Property(bool, notify=stateChanged)
+    def hasRealAudioMeter(self) -> bool:
+        return self._use_audio_callbacks
 
     @Property("QVariantList", notify=queueChanged)
     def queue(self) -> list[dict[str, Any]]:
@@ -567,6 +618,8 @@ class VlcEngine(QObject):
         self._persist_resume_position()
         if self._is_recording:
             self.stopRecording()
+        if self._audio_bridge is not None:
+            self._audio_bridge.on_flush()
         if self._mp is not None:
             self._mp.stop()
         self._frame_buffer.clear()
@@ -581,6 +634,8 @@ class VlcEngine(QObject):
             return
         ratio = max(0.0, min(1.0, float(ratio)))
         target = int(ratio * self._duration_ms)
+        if self._audio_bridge is not None:
+            self._audio_bridge.on_flush()
         self._mp.set_time(target)
         self._position_ms = target
         self.timeChanged.emit()
@@ -592,6 +647,8 @@ class VlcEngine(QObject):
         target = max(0, int(target_ms))
         if self._duration_ms > 0:
             target = min(target, self._duration_ms)
+        if self._audio_bridge is not None:
+            self._audio_bridge.on_flush()
         self._mp.set_time(target)
         self._position_ms = target
         self.timeChanged.emit()
@@ -610,7 +667,10 @@ class VlcEngine(QObject):
         self._volume = max(0, min(max_v, int(vol)))
         if self._volume > 0 and self._muted:
             self._muted = False
-        if self._mp is not None:
+        if self._audio_bridge is not None:
+            self._audio_bridge.set_volume(self._volume)
+            self._audio_bridge.set_muted(self._muted)
+        if self._mp is not None and not self._use_audio_callbacks:
             self._mp.audio_set_volume(0 if self._muted else self._volume)
         self._settings.set("volume", self._volume)
         self.volumeChanged.emit()
@@ -618,10 +678,24 @@ class VlcEngine(QObject):
     @Slot()
     def toggleMute(self) -> None:
         self._muted = not self._muted
-        if self._mp is not None:
+        if self._audio_bridge is not None:
+            self._audio_bridge.set_muted(self._muted)
+        if self._mp is not None and not self._use_audio_callbacks:
             self._mp.audio_set_volume(0 if self._muted else self._volume)
         self.volumeChanged.emit()
         self.osdMessage.emit("Muted" if self._muted else f"Volume {self._volume}%")
+
+    @Slot(int)
+    def setTitle(self, index: int) -> None:
+        if self._mp is not None:
+            self._mp.set_title(int(index))
+            self._refresh_tracks_and_chapters()
+
+    @Slot(int)
+    def setVideoTrack(self, track_id: int) -> None:
+        if self._mp is not None:
+            self._mp.video_set_track(int(track_id))
+            self._refresh_tracks_and_chapters()
 
     @Slot(float)
     def setPlaybackRate(self, rate: float) -> None:
@@ -678,25 +752,74 @@ class VlcEngine(QObject):
         except Exception:
             self._sub_tracks = []
 
-        # Chapters
+        # Real Chapters via libvlc_media_player_get_full_chapter_descriptions
         try:
-            ch_count = self._mp.get_chapter_count()
             curr_ch = self._mp.get_chapter()
             ch_list = []
-            if ch_count > 0:
-                dur = max(1, self._mp.get_length())
-                for i in range(ch_count):
-                    approx_ms = int((i / ch_count) * dur)
+            ch_pp = ctypes.POINTER(vlc.ChapterDescription)()
+            n_ch = vlc.libvlc_media_player_get_full_chapter_descriptions(
+                self._mp, -1, ctypes.byref(ch_pp)
+            )
+            if n_ch > 0 and ch_pp:
+                arr = ctypes.cast(ch_pp, ctypes.POINTER(ctypes.POINTER(vlc.ChapterDescription) * n_ch)).contents
+                for i in range(n_ch):
+                    desc = arr[i].contents
+                    raw_name = desc.name.decode("utf-8", errors="ignore").strip() if desc.name else ""
+                    t_ms = max(0, int(desc.time_offset))
+                    d_ms = max(0, int(desc.duration))
                     ch_list.append({
                         "index": i,
-                        "name": f"Chapter {i + 1}",
-                        "time_ms": approx_ms,
-                        "time_str": format_hms_ms(approx_ms),
+                        "name": raw_name or f"Chapter {i + 1}",
+                        "time_ms": t_ms,
+                        "duration_ms": d_ms,
+                        "time_str": format_hms_ms(t_ms),
                         "active": i == curr_ch,
                     })
+                vlc.libvlc_chapter_descriptions_release(ch_pp, n_ch)
             self._chapters = ch_list
         except Exception:
             self._chapters = []
+
+        # Real Titles (DVD / Blu-ray / MKV editions)
+        try:
+            curr_t = self._mp.get_title()
+            t_list = []
+            t_pp = ctypes.POINTER(vlc.TitleDescription)()
+            n_t = vlc.libvlc_media_player_get_full_title_descriptions(
+                self._mp, ctypes.byref(t_pp)
+            )
+            if n_t > 0 and t_pp:
+                arr = ctypes.cast(t_pp, ctypes.POINTER(ctypes.POINTER(vlc.TitleDescription) * n_t)).contents
+                for i in range(n_t):
+                    desc = arr[i].contents
+                    raw_name = desc.name.decode("utf-8", errors="ignore").strip() if desc.name else ""
+                    d_ms = max(0, int(desc.duration))
+                    t_list.append({
+                        "index": i,
+                        "name": raw_name or f"Title {i + 1}",
+                        "duration_ms": d_ms,
+                        "duration_str": format_hms_ms(d_ms),
+                        "active": i == curr_t,
+                    })
+                vlc.libvlc_title_descriptions_release(t_pp, n_t)
+            self._titles = t_list
+        except Exception:
+            self._titles = []
+
+        # Video Tracks
+        try:
+            v_desc = self._mp.video_get_track_description() or []
+            curr_v = self._mp.video_get_track()
+            self._video_tracks = [
+                {
+                    "id": int(tid),
+                    "name": (name.decode("utf-8", errors="ignore") if isinstance(name, bytes) else str(name)),
+                    "active": int(tid) == curr_v,
+                }
+                for tid, name in v_desc
+            ]
+        except Exception:
+            self._video_tracks = []
 
         self.tracksChanged.emit()
         self.chaptersChanged.emit()
@@ -1126,25 +1249,12 @@ class VlcEngine(QObject):
             if self._settings.get("auto_play_next") and len(self._queue) > 1:
                 self.nextTrack()
 
-    def _tick_audio_meter(self) -> None:
-        if not self._is_playing or self._muted or self._volume <= 0:
-            if self._audio_level_l > 0.005 or self._audio_level_r > 0.005:
-                self._audio_level_l *= 0.72
-                self._audio_level_r *= 0.72
-                if self._audio_level_l < 0.005:
-                    self._audio_level_l = 0.0
-                    self._audio_level_r = 0.0
-                self.audioLevelChanged.emit()
-            return
-        self._vu_phase += 0.28
-        vol_scale = min(1.0, self._volume / 100.0)
-        base_l = 0.42 + 0.28 * math.sin(self._vu_phase) + 0.18 * math.sin(self._vu_phase * 2.3 + 0.6) + random.uniform(-0.08, 0.12)
-        base_r = 0.40 + 0.26 * math.sin(self._vu_phase * 1.13 + 1.1) + 0.20 * math.cos(self._vu_phase * 1.9) + random.uniform(-0.08, 0.12)
-        target_l = max(0.05, min(1.0, base_l * vol_scale))
-        target_r = max(0.05, min(1.0, base_r * vol_scale))
-        self._audio_level_l = self._audio_level_l * 0.45 + target_l * 0.55
-        self._audio_level_r = self._audio_level_r * 0.45 + target_r * 0.55
-        self.audioLevelChanged.emit()
+    @Slot(float, float)
+    def _on_real_audio_levels(self, left: float, right: float) -> None:
+        if abs(left - self._audio_level_l) > 0.004 or abs(right - self._audio_level_r) > 0.004:
+            self._audio_level_l = left
+            self._audio_level_r = right
+            self.audioLevelChanged.emit()
 
     def _tick_sleep_timer(self) -> None:
         if self._sleep_mode != "minutes" or self._sleep_remaining_sec <= 0:
@@ -1167,9 +1277,10 @@ class VlcEngine(QObject):
         if self._is_recording:
             self.stopRecording()
         self._poll_timer.stop()
-        self._vu_timer.stop()
         self._sleep_timer.stop()
         self._resume_timer.stop()
+        if self._audio_bridge is not None:
+            self._audio_bridge.shutdown()
         mp = self._mp
         self._mp = None
         if mp is not None:

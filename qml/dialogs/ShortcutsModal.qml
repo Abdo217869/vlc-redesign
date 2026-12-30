@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import ".."
 import "../components"
+import "../components/KeyUtil.js" as KeyUtil
 
 Rectangle {
     id: scOverlay
@@ -29,26 +30,14 @@ Rectangle {
                 event.accepted = true
                 return
             }
-            if (event.key === Qt.Key_Control || event.key === Qt.Key_Shift || event.key === Qt.Key_Alt || event.key === Qt.Key_Meta) {
+            if (KeyUtil.isModifierOnly(event.key)) {
                 return
             }
-            var parts = []
-            if (event.modifiers & Qt.ControlModifier) parts.push("Ctrl")
-            if (event.modifiers & Qt.ShiftModifier) parts.push("Shift")
-            if (event.modifiers & Qt.AltModifier) parts.push("Alt")
-
-            var keyName = ""
-            if (event.key === Qt.Key_Space) keyName = "Space"
-            else if (event.key === Qt.Key_Left) keyName = "Left"
-            else if (event.key === Qt.Key_Right) keyName = "Right"
-            else if (event.key === Qt.Key_Up) keyName = "Up"
-            else if (event.key === Qt.Key_Down) keyName = "Down"
-            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) keyName = "Enter"
-            else keyName = event.text ? event.text.toUpperCase() : ("Key_" + event.key)
-
-            parts.push(keyName)
-            settingsMgr.setShortcut(scOverlay.capturingAction, parts.join("+"))
-            scOverlay.capturingAction = ""
+            var seq = KeyUtil.eventToSequence(event)
+            if (seq) {
+                settingsMgr.setShortcut(scOverlay.capturingAction, seq)
+                scOverlay.capturingAction = ""
+            }
             event.accepted = true
         }
     }

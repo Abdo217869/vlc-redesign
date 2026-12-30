@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import VLCPlayer 1.0
 import "."
 import "components"
+import "components/KeyUtil.js" as KeyUtil
 import "views"
 import "dialogs"
 
@@ -120,6 +121,15 @@ ApplicationWindow {
         focus: true
 
         Keys.onPressed: (event) => {
+            // If a TextInput has focus, Esc returns focus to player; ignore other keys
+            if (KeyUtil.isTextInputFocused(win.activeFocusItem)) {
+                if (event.key === Qt.Key_Escape) {
+                    rootArea.forceActiveFocus()
+                    event.accepted = true
+                }
+                return
+            }
+
             // Do not intercept typing inside modals
             if (settingsModal.open || openNetworkModal.open || newPlaylistModal.open || profilesModal.open || shortcutsModal.open || addSubtitlesModal.open || onboardingModal.open) {
                 if (event.key === Qt.Key_Escape) {
@@ -129,6 +139,7 @@ ApplicationWindow {
                     profilesModal.open = false
                     shortcutsModal.open = false
                     addSubtitlesModal.open = false
+                    rootArea.forceActiveFocus()
                     event.accepted = true
                 }
                 return
@@ -139,26 +150,18 @@ ApplicationWindow {
                 return
             }
 
-            var parts = []
-            if (event.modifiers & Qt.ControlModifier) parts.push("Ctrl")
-            if (event.modifiers & Qt.ShiftModifier) parts.push("Shift")
-            if (event.modifiers & Qt.AltModifier) parts.push("Alt")
+            var seq = KeyUtil.eventToSequence(event)
+            if (seq) {
+                // Built-in media keys
+                if (seq === "MediaPlay" || seq === "MediaPause") { vlcEngine.togglePlayPause(); event.accepted = true; return }
+                if (seq === "MediaStop") { vlcEngine.stop(); event.accepted = true; return }
+                if (seq === "MediaNext") { vlcEngine.nextTrack(); event.accepted = true; return }
+                if (seq === "MediaPrevious") { vlcEngine.previousTrack(); event.accepted = true; return }
+                if (seq === "VolumeUp") { vlcEngine.setVolume(vlcEngine.volume + 5); event.accepted = true; return }
+                if (seq === "VolumeDown") { vlcEngine.setVolume(vlcEngine.volume - 5); event.accepted = true; return }
+                if (seq === "VolumeMute") { vlcEngine.toggleMute(); event.accepted = true; return }
 
-            var k = ""
-            if (event.key === Qt.Key_Space) k = "Space"
-            else if (event.key === Qt.Key_Left) k = "Left"
-            else if (event.key === Qt.Key_Right) k = "Right"
-            else if (event.key === Qt.Key_Up) k = "Up"
-            else if (event.key === Qt.Key_Down) k = "Down"
-            else if (event.key === Qt.Key_Comma) k = ","
-            else if (event.key === Qt.Key_BracketLeft) k = "["
-            else if (event.key === Qt.Key_BracketRight) k = "]"
-            else if (event.key === Qt.Key_Equal) k = "="
-            else if (event.text && event.text.length === 1) k = event.text.toUpperCase()
-
-            if (k) {
-                parts.push(k)
-                var act = settingsMgr.actionForKey(parts.join("+"))
+                var act = settingsMgr.actionForKey(seq)
                 if (act) {
                     win.executeShortcutAction(act)
                     event.accepted = true
@@ -241,6 +244,7 @@ ApplicationWindow {
             onOpenNetworkClicked: openNetworkModal.open = true
             onNewPlaylistClicked: newPlaylistModal.open = true
             onSectionSelected: (s) => { win.activeTab = s; rootArea.forceActiveFocus() }
+            onEscapePressed: rootArea.forceActiveFocus()
             onOpenSubtitlesBatchClicked: { addSubtitlesModal.activeSubTab = 1; addSubtitlesModal.open = true }
         }
 

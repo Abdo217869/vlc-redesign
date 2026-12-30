@@ -17,6 +17,7 @@ Rectangle {
     signal newPlaylistClicked()
     signal openSubtitlesBatchClicked()
     signal sectionSelected(string section)
+    signal escapePressed()
 
     color: Theme.bgMain
 
@@ -163,6 +164,7 @@ Rectangle {
                         selectByMouse: true
                         text: libraryMgr.searchQuery
                         onTextChanged: libraryMgr.searchQuery = text
+                        Keys.onEscapePressed: { searchField.focus = false; libView.escapePressed() }
 
                         Text {
                             visible: !searchField.text
