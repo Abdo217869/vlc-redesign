@@ -1,4 +1,4 @@
-﻿# Optional per-user file associations for VLC Redesign (HKCU only — never touches HKLM)
+# Optional per-user file associations for VLC Redesign (HKCU only - never touches HKLM)
 # Run manually if you want "Open with VLC Redesign" in Windows Explorer.
 $ErrorActionPreference = "Stop"
 

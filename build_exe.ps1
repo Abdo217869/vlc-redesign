@@ -1,4 +1,4 @@
-﻿# Build standalone Windows executable for VLC Redesign (Qt6 QML + libVLC)
+# Build standalone Windows executable for VLC Redesign (Qt6 QML + libVLC)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -33,7 +33,7 @@ if (Test-Path (Join-Path $VlcSrc "libvlc.dll")) {
     }
     Write-Host "Bundled libVLC runtime into: $VlcDst"
 } else {
-    Write-Warning "libVLC not found at $VlcSrc — dist exe will expect VLC installed on target system."
+    Write-Warning "libVLC not found at $VlcSrc - dist exe will expect VLC installed on target system."
 }
 
 Write-Host "Build finished! Executable at: $PSScriptRoot\dist\VLC-Redesign\VLC-Redesign.exe"
